@@ -1,7 +1,9 @@
 from dataclasses import dataclass
 
 from backend.app.core.chunking import (
+    MIN_TOKENS,
     _extract_sections,
+    _merge_short_sections,
     _split_section_with_offsets,
 )
 from backend.app.core.corpus import CorpusDocument
@@ -22,6 +24,12 @@ class ParentChunk:
     char_start: int
     char_end: int
 
+    @property
+    def contextual_text(self) -> str:
+        """Return chunk text enriched with its heading hierarchy."""
+        heading = " > ".join(self.heading_path)
+        return f"{heading}\n{self.text}" if heading else self.text
+
 
 @dataclass(frozen=True)
 class ChildChunk:
@@ -35,14 +43,22 @@ class ChildChunk:
     char_start: int
     char_end: int
 
+    @property
+    def contextual_text(self) -> str:
+        """Return chunk text enriched with its heading hierarchy."""
+        heading = " > ".join(self.heading_path)
+        return f"{heading}\n{self.text}" if heading else self.text
+
 
 def build_parent_child_chunks(
     document: CorpusDocument,
     parent_max_tokens: int = PARENT_MAX_TOKENS,
     child_max_tokens: int = CHILD_MAX_TOKENS,
     overlap_tokens: int = OVERLAP_TOKENS,
+    min_tokens: int = MIN_TOKENS,
 ) -> tuple[list[ParentChunk], list[ChildChunk]]:
     """Create parent and child chunks with original document character offsets."""
+
     if parent_max_tokens <= 0:
         raise ValueError("parent_max_tokens must be greater than zero")
 
@@ -55,12 +71,24 @@ def build_parent_child_chunks(
     if overlap_tokens < 0 or overlap_tokens >= child_max_tokens:
         raise ValueError("overlap_tokens must be between zero and child_max_tokens - 1")
 
+    if min_tokens <= 0:
+        raise ValueError("min_tokens must be greater than zero")
+
     parents: list[ParentChunk] = []
     children: list[ChildChunk] = []
 
     parent_index = 0
 
-    for heading_path, section_text, section_start in _extract_sections(document.text):
+    # Extract sections and merge short sections before parent splitting.
+    sections = _extract_sections(document.text)
+
+    sections = _merge_short_sections(
+        document.text,
+        sections,
+        min_tokens=min_tokens,
+    )
+
+    for heading_path, section_text, section_start in sections:
         parent_segments = _split_section_with_offsets(
             section_text,
             max_tokens=parent_max_tokens,

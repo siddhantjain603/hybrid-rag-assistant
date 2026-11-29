@@ -264,6 +264,7 @@ def chunk_corpus(
     documents: list[CorpusDocument],
     max_tokens: int = MAX_TOKENS,
     overlap_tokens: int = OVERLAP_TOKENS,
+    min_tokens: int = MIN_TOKENS,
 ) -> list[DocumentChunk]:
     """Chunk all documents in a corpus."""
     chunks = []
@@ -274,6 +275,7 @@ def chunk_corpus(
                 document,
                 max_tokens=max_tokens,
                 overlap_tokens=overlap_tokens,
+                min_tokens=min_tokens,
             )
         )
 

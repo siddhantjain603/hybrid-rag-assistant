@@ -274,3 +274,26 @@ def test_chunk_document_merges_short_sections_by_default():
     assert "Short dense search content." in chunk.text
     assert document.text[chunk.char_start : chunk.char_end] == chunk.text
     assert chunk.token_count <= 200
+
+
+def test_chunk_corpus_passes_min_tokens(monkeypatch):
+    document = CorpusDocument(
+        doc_id="test-doc",
+        source="test.md",
+        text="# Retrieval\n\nTest content for chunking.",
+    )
+
+    captured = {}
+
+    def fake_chunk_document(document, **kwargs):
+        captured.update(kwargs)
+        return []
+
+    monkeypatch.setattr(
+        "backend.app.core.chunking.chunk_document",
+        fake_chunk_document,
+    )
+
+    chunk_corpus([document], min_tokens=30)
+
+    assert captured["min_tokens"] == 30

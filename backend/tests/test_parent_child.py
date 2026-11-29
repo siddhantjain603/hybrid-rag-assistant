@@ -162,3 +162,19 @@ def test_child_offsets_are_within_parent_offsets():
 
         assert parent.char_start <= child.char_start
         assert child.char_end <= parent.char_end
+
+
+def test_parent_contextual_text_includes_heading_and_text():
+    document = create_test_document()
+    parents, _ = build_parent_child_chunks(document)
+
+    for parent in parents:
+        assert parent.contextual_text == (f"{' > '.join(parent.heading_path)}\n{parent.text}")
+
+
+def test_child_contextual_text_includes_heading_and_text():
+    document = create_test_document()
+    _, children = build_parent_child_chunks(document)
+
+    for child in children:
+        assert child.contextual_text == (f"{' > '.join(child.heading_path)}\n{child.text}")
