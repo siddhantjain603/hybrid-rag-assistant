@@ -1,4 +1,4 @@
-﻿# Virtual environment
+# Virtual environment
 .venv/
 venv/
 
@@ -32,5 +32,5 @@ Thumbs.db
 *.log
 
 # Local evaluation outputs
-results/*
+results/raw/
 !results/.gitkeep

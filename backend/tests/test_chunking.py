@@ -1,14 +1,18 @@
-from transformers import AutoTokenizer
+import pytest
 
 from backend.app.core.chunking import (
     MAX_TOKENS,
     OVERLAP_TOKENS,
     chunk_corpus,
     chunk_document,
+    get_tokenizer,
 )
 from backend.app.core.corpus import CorpusDocument
 
-tokenizer = AutoTokenizer.from_pretrained("sentence-transformers/all-MiniLM-L6-v2")
+
+@pytest.fixture(scope="session")
+def tokenizer():
+    return get_tokenizer()
 
 
 def make_document(text: str) -> CorpusDocument:
@@ -19,7 +23,7 @@ def make_document(text: str) -> CorpusDocument:
     )
 
 
-def test_chunks_respect_maximum_token_limit():
+def test_chunks_respect_maximum_token_limit(tokenizer):
     document = make_document(" ".join(["retrieval"] * 450))
 
     chunks = chunk_document(document)
@@ -32,7 +36,7 @@ def test_chunks_respect_maximum_token_limit():
     )
 
 
-def test_chunks_have_exact_token_overlap():
+def test_chunks_have_exact_token_overlap(tokenizer):
     document = make_document(" ".join(["retrieval"] * 450))
 
     chunks = chunk_document(document)
@@ -64,7 +68,7 @@ def test_heading_hierarchy_is_preserved():
         "Generation details."
     )
 
-    chunks = chunk_document(document)
+    chunks = chunk_document(document, min_tokens=1)
 
     heading_paths = [chunk.heading_path for chunk in chunks]
 
@@ -158,3 +162,115 @@ def test_chunk_corpus_processes_multiple_documents():
 
     assert len(chunks) == 2
     assert {chunk.doc_id for chunk in chunks} == {"test-doc", "second-doc"}
+
+
+def test_contextual_text_includes_heading_hierarchy():
+    document = make_document(
+        "# Retrieval\nRetrieval overview.\n## Dense Search\nDense search details."
+    )
+
+    chunks = chunk_document(document, min_tokens=1)
+
+    dense_chunk = next(
+        chunk for chunk in chunks if chunk.heading_path == ("Retrieval", "Dense Search")
+    )
+
+    assert dense_chunk.contextual_text == ("Retrieval > Dense Search\nDense search details.")
+
+
+def test_contextual_text_without_headings_returns_original_text():
+    document = make_document("Retrieval augmented generation.")
+
+    chunks = chunk_document(document)
+
+    assert len(chunks) == 1
+    assert chunks[0].contextual_text == chunks[0].text
+
+
+def test_chunk_character_offsets_match_original_document():
+    document = make_document(
+        "# Retrieval\n\n"
+        "This is the first section with enough content to test offsets.\n"
+        "## Dense Search\n\n" + " ".join(["embedding"] * 250)
+    )
+
+    chunks = chunk_document(document)
+
+    assert chunks
+
+    for chunk in chunks:
+        extracted_text = document.text[chunk.char_start : chunk.char_end]
+
+        assert extracted_text == chunk.text
+        assert 0 <= chunk.char_start < chunk.char_end <= len(document.text)
+
+
+def test_merge_short_sections_preserves_headings_and_offsets():
+    from backend.app.core.chunking import (
+        _extract_sections,
+        _merge_short_sections,
+    )
+
+    text = (
+        "# Retrieval\n\n"
+        "## Overview\n"
+        "Retrieval overview content.\n\n"
+        "## Dense Search\n"
+        "Dense search content.\n\n"
+        "# Generation\n\n"
+        "## Prompting\n"
+        "Prompting content."
+    )
+
+    sections = _extract_sections(text)
+
+    merged = _merge_short_sections(
+        text,
+        sections,
+        min_tokens=10000,
+    )
+
+    assert len(merged) == 2
+
+    first_heading_path, first_text, first_start = merged[0]
+
+    assert first_heading_path == ("Retrieval", "Overview")
+    assert "## Dense Search" in first_text
+    assert text[first_start : first_start + len(first_text)] == first_text
+
+    second_heading_path, second_text, second_start = merged[1]
+
+    assert second_heading_path == ("Generation", "Prompting")
+    assert text[second_start : second_start + len(second_text)] == second_text
+
+
+def test_merge_short_sections_rejects_invalid_min_tokens():
+    from backend.app.core.chunking import _merge_short_sections
+
+    try:
+        _merge_short_sections("", [], min_tokens=0)
+    except ValueError:
+        pass
+    else:
+        raise AssertionError("Expected ValueError for min_tokens=0")
+
+
+def test_chunk_document_merges_short_sections_by_default():
+    document = make_document(
+        "# Retrieval\n"
+        + " ".join(["retrieval"] * 70)
+        + "\n## Dense Search\n"
+        + "Short dense search content."
+    )
+
+    chunks = chunk_document(document)
+
+    assert len(chunks) == 1
+
+    chunk = chunks[0]
+
+    assert chunk.heading_path == ("Retrieval",)
+    assert "## Dense Search" in chunk.text
+    assert "Short dense search content." in chunk.text
+    assert document.text[chunk.char_start : chunk.char_end] == chunk.text
+    assert chunk.token_count <= 200

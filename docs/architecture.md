@@ -1,4 +1,4 @@
-﻿# Hybrid RAG Assistant — Architecture
+# Hybrid RAG Assistant — Architecture
 
 ## 1. Project Overview
 

@@ -2,7 +2,7 @@ from dataclasses import dataclass
 
 from backend.app.core.chunking import (
     _extract_sections,
-    _split_section,
+    _split_section_with_offsets,
 )
 from backend.app.core.corpus import CorpusDocument
 
@@ -19,6 +19,8 @@ class ParentChunk:
     heading_path: tuple[str, ...]
     text: str
     token_count: int
+    char_start: int
+    char_end: int
 
 
 @dataclass(frozen=True)
@@ -30,6 +32,8 @@ class ChildChunk:
     heading_path: tuple[str, ...]
     text: str
     token_count: int
+    char_start: int
+    char_end: int
 
 
 def build_parent_child_chunks(
@@ -38,7 +42,7 @@ def build_parent_child_chunks(
     child_max_tokens: int = CHILD_MAX_TOKENS,
     overlap_tokens: int = OVERLAP_TOKENS,
 ) -> tuple[list[ParentChunk], list[ChildChunk]]:
-    """Create parent chunks and their child chunks from a document."""
+    """Create parent and child chunks with original document character offsets."""
     if parent_max_tokens <= 0:
         raise ValueError("parent_max_tokens must be greater than zero")
 
@@ -56,15 +60,23 @@ def build_parent_child_chunks(
 
     parent_index = 0
 
-    for heading_path, section_text in _extract_sections(document.text):
-        parent_segments = _split_section(
+    for heading_path, section_text, section_start in _extract_sections(document.text):
+        parent_segments = _split_section_with_offsets(
             section_text,
             max_tokens=parent_max_tokens,
-            overlap_tokens=overlap_tokens,
+            overlap_tokens=0,
         )
 
-        for parent_text, parent_token_count in parent_segments:
+        for (
+            parent_text,
+            parent_token_count,
+            parent_local_start,
+            parent_local_end,
+        ) in parent_segments:
             parent_id = f"{document.doc_id}_parent_{parent_index}"
+
+            parent_char_start = section_start + parent_local_start
+            parent_char_end = section_start + parent_local_end
 
             parent = ParentChunk(
                 doc_id=document.doc_id,
@@ -73,17 +85,24 @@ def build_parent_child_chunks(
                 heading_path=heading_path,
                 text=parent_text,
                 token_count=parent_token_count,
+                char_start=parent_char_start,
+                char_end=parent_char_end,
             )
 
             parents.append(parent)
 
-            child_segments = _split_section(
+            child_segments = _split_section_with_offsets(
                 parent.text,
                 max_tokens=child_max_tokens,
                 overlap_tokens=overlap_tokens,
             )
 
-            for child_index, (child_text, child_token_count) in enumerate(child_segments):
+            for child_index, (
+                child_text,
+                child_token_count,
+                child_local_start,
+                child_local_end,
+            ) in enumerate(child_segments):
                 children.append(
                     ChildChunk(
                         doc_id=document.doc_id,
@@ -93,6 +112,8 @@ def build_parent_child_chunks(
                         heading_path=heading_path,
                         text=child_text,
                         token_count=child_token_count,
+                        char_start=parent_char_start + child_local_start,
+                        char_end=parent_char_start + child_local_end,
                     )
                 )
 

@@ -123,3 +123,42 @@ def test_invalid_chunk_configuration():
         pass
     else:
         raise AssertionError("Expected ValueError for invalid chunk sizes")
+
+
+def test_parent_character_offsets_match_original_document():
+    document = create_test_document()
+    parents, _ = build_parent_child_chunks(document)
+
+    assert parents
+
+    for parent in parents:
+        extracted_text = document.text[parent.char_start : parent.char_end]
+
+        assert extracted_text == parent.text
+        assert 0 <= parent.char_start < parent.char_end <= len(document.text)
+
+
+def test_child_character_offsets_match_original_document():
+    document = create_test_document()
+    _, children = build_parent_child_chunks(document)
+
+    assert children
+
+    for child in children:
+        extracted_text = document.text[child.char_start : child.char_end]
+
+        assert extracted_text == child.text
+        assert 0 <= child.char_start < child.char_end <= len(document.text)
+
+
+def test_child_offsets_are_within_parent_offsets():
+    document = create_test_document()
+    parents, children = build_parent_child_chunks(document)
+
+    parent_map = {parent.parent_id: parent for parent in parents}
+
+    for child in children:
+        parent = parent_map[child.parent_id]
+
+        assert parent.char_start <= child.char_start
+        assert child.char_end <= parent.char_end
