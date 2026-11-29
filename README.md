@@ -1,18 +1,20 @@
 # Hybrid RAG Assistant
 
 An evaluation-first Retrieval-Augmented Generation (RAG) platform
-designed to investigate how different retrieval strategies affect
-retrieval quality, answer quality, and system latency.
+designed to investigate how retrieval strategies affect retrieval
+quality, answer quality, and system latency.
 
-The project implements and compares lexical retrieval, dense retrieval,
-hybrid search, reciprocal rank fusion, cross-encoder reranking, HyDE,
-and parent-child retrieval using a modular Python architecture.
+The project is being built as a modular Python system. Its current
+implementation includes a Markdown corpus pipeline, parent-child
+chunking, BM25 lexical retrieval, dense MiniLM retrieval, a shared
+retrieval interface, and a persistent embedding cache. Hybrid retrieval,
+reranking, generation, and formal evaluation are planned milestones.
 
-> **Project Focus:** Build a measurable RAG system where retrieval
+> **Project focus:** Build a measurable RAG system where retrieval
 > improvements are demonstrated through independent evaluation rather
 > than subjective examples or self-generated scores.
 >
-> **Engineering Approach:** Controlled experiments, manually authored
+> **Engineering approach:** Controlled experiments, manually authored
 > gold labels, reproducible evaluation, confidence intervals, and
 > per-stage latency measurement.
 
@@ -21,45 +23,77 @@ and parent-child retrieval using a modular Python architecture.
 ## Overview
 
 Traditional RAG implementations often demonstrate that a system can
-retrieve documents and generate answers, but they do not necessarily
+retrieve documents and generate answers, but do not necessarily
 establish whether one retrieval strategy performs better than another.
 
-Hybrid RAG Assistant addresses this problem by building a common
-retrieval interface and evaluating multiple retrieval configurations
+Hybrid RAG Assistant addresses this by building a common retrieval
+interface and, in later milestones, evaluating retrieval configurations
 against independent ground-truth datasets.
 
-The system has two primary objectives:
+The project has two primary objectives:
 
-1.  **Retrieval Engineering:** Implement and compare different retrieval
-    strategies under a consistent pipeline.
-2.  **Evaluation Engineering:** Measure retrieval quality, generation
+1.  **Retrieval engineering:** Implement and compare different retrieval
+    strategies under a consistent interface.
+2.  **Evaluation engineering:** Measure retrieval quality, generation
     quality, and latency using independent evaluation data.
 
-The final application will expose the retrieval pipeline through a
-Streamlit interface and a FastAPI backend.
+The eventual application is intended to expose the retrieval pipeline
+through a Streamlit interface and a FastAPI backend. Those application
+layers are planned, not currently complete.
 
-## How It Works
+## Current Implementation
 
-The planned RAG workflow:
+### Completed
+
+-   Markdown corpus loading and deterministic document identifiers.
+-   Corpus and content hashing.
+-   Heading-aware chunking.
+-   Parent-child chunk relationships.
+-   Shared `ChunkStore`.
+-   Shared retrieval contracts: `Retriever`, `RetrievalHit`,
+    `RetrievalResult`, and `TraceEvent`.
+-   Custom BM25 lexical retriever with identifier-preserving
+    tokenization.
+-   Dense retrieval using `sentence-transformers/all-MiniLM-L6-v2`.
+-   Encoder abstraction for real and fake encoders.
+-   Persistent, content-aware embedding cache.
+-   Automated tests for storage, retrieval, and caching.
+-   Real MiniLM integration test.
+-   Retrieval smoke benchmark.
+
+### Not yet implemented
+
+-   Reciprocal Rank Fusion (RRF).
+-   Cross-encoder reranking.
+-   HyDE.
+-   Parent-context expansion during retrieval.
+-   Formal gold-label retrieval evaluation.
+-   Answer generation and grounding checks.
+-   Gemini evaluation judge.
+-   FastAPI endpoints and Streamlit interface.
+
+See [Development Roadmap](#development-roadmap) for milestone status.
+
+## How the Planned System Will Work
+
+The target RAG workflow is:
 
 1.  Load and process documents from the knowledge corpus.
 2.  Split documents into heading-aware chunks.
-3.  Optionally create parent-child chunk relationships.
+3.  Maintain parent-child chunk relationships.
 4.  Index documents using BM25 and dense embedding representations.
 5.  Retrieve relevant chunks using a configurable retrieval strategy.
-6.  Optionally apply hybrid fusion, reranking, HyDE, or parent-child
-    context expansion.
-7.  Pass retrieved context to the Groq LLM for answer generation.
+6.  Optionally apply hybrid fusion, reranking, HyDE, or parent-context
+    expansion.
+7.  Pass retrieved context to an LLM for answer generation.
 8.  Generate answers with source citations and an abstention rule.
 9.  Optionally run a grounding self-check.
-10. Evaluate generated answers using an independent Gemini judge.
+10. Evaluate generated answers using an independent judge.
 11. Record retrieval results, evaluation metrics, and stage-level
     latency.
 
-The retrieval engine will also expose a reusable interface for future
-projects.
-
-------------------------------------------------------------------------
+Only the components listed under **Current Implementation** should be
+treated as implemented.
 
 ## Project Goals
 
@@ -75,80 +109,93 @@ projects.
 -   Measure retrieval quality using Recall@5, MRR, and nDCG@5.
 -   Calculate seeded bootstrap confidence intervals.
 -   Measure p50 and p95 latency at individual pipeline stages.
--   Evaluate generated answers using Gemini.
+-   Evaluate generated answers using an independent LLM judge.
 -   Integrate the P1 Semantic Cache Assistant before generation.
--   Expose the system through Streamlit and FastAPI.
+-   Eventually expose the system through Streamlit and FastAPI.
 -   Maintain automated tests, CI, and technical documentation.
 
 ------------------------------------------------------------------------
 
 ## Technology Stack
 
-  -----------------------------------------------------------------------
-  Component               Technology              Purpose
-  ----------------------- ----------------------- -----------------------
+  ----------------------------------------------------------------------------
+  Component               Technology              Current use / intended
+                                                  purpose
+  ----------------------- ----------------------- ----------------------------
   Language                Python 3.13             Application development
 
-  Environment Management  uv                      Dependency and
-                                                  environment management
+  Environment management  uv                      Dependency and environment
+                                                  management
 
-  Lexical Retrieval       rank-bm25               BM25 document retrieval
+  Lexical retrieval       Custom BM25             Implemented lexical
+                          implementation          retrieval
 
-  Embeddings              Sentence Transformers   Dense vector
-                                                  representations
+  Embeddings              Sentence Transformers   Dense vector representations
 
-  Embedding Models        all-MiniLM-L6-v2,       Dense retrieval
-                          BGE-small               comparison
+  Embedding model         all-MiniLM-L6-v2        Implemented dense retrieval
+                                                  model
 
-  Vector Operations       NumPy                   Similarity calculations
+  Additional embedding    BGE-small               Planned model comparison
+  model
 
-  Hybrid Retrieval        Reciprocal Rank Fusion  Combine BM25 and dense
-                                                  rankings
+  Vector operations       NumPy                   Embedding normalization and
+                                                  similarity calculations
 
-  Reranking               FlashRank               Cross-encoder reranking
+  Embedding cache         NumPy-based disk cache  Implemented document
+                                                  embedding persistence
 
-  LLM Provider            Groq                    Answer generation and
-                                                  HyDE
+  Hybrid retrieval        Reciprocal Rank Fusion  Planned ranking fusion
 
-  Generation Model        openai/gpt-oss-120b     RAG response generation
+  Reranking               FlashRank               Planned cross-encoder
+                                                  reranking
 
-  Evaluation Judge        Google Gemini           Faithfulness and
-                                                  correctness evaluation
+  LLM provider            Groq                    Planned answer generation
+                                                  and HyDE
 
-  Backend                 FastAPI                 RAG service API
+  Generation model        openai/gpt-oss-120b     Intended generation model;
+                                                  availability/configuration
+                                                  must be verified when
+                                                  implemented
 
-  Frontend                Streamlit               Interactive retrieval
-                                                  laboratory
+  Evaluation judge        Google Gemini           Planned answer evaluation
 
-  Data Validation         Pydantic                Typed configuration and
+  Backend                 FastAPI                 Planned RAG service API
+
+  Frontend                Streamlit               Planned interactive
+                                                  retrieval laboratory
+
+  Data validation         Pydantic                Typed configuration and
                                                   schemas
 
-  Document Processing     pypdf                   PDF document support
+  Document processing     pypdf                   Planned PDF support
 
   Configuration           python-dotenv           Environment variable
                                                   management
 
   Testing                 Pytest                  Automated testing
 
-  Code Quality            Ruff                    Linting and formatting
+  Code quality            Ruff                    Linting and formatting
 
-  CI                      GitHub Actions          Automated quality
-                                                  checks
-  -----------------------------------------------------------------------
+  CI                      GitHub Actions          Automated quality checks
+  ----------------------------------------------------------------------------
 
-**Cost Philosophy:** Use local embedding and reranking models wherever
-practical, and free-tier LLM APIs for generation and evaluation. Actual
-API availability and rate limits will be documented during
+**Implementation note:** BM25 is currently implemented directly in
+`backend/app/core/bm25.py`; the retrieval code does not use the
+`rank-bm25` package as its scoring engine.
+
+**Cost philosophy:** Use local embedding and reranking models wherever
+practical, and free-tier LLM APIs where suitable. Actual API
+availability, rate limits, and costs will be documented during
 implementation.
 
 ------------------------------------------------------------------------
 
 ## Architecture
 
-The project follows a modular backend/frontend architecture, consistent
-with the structure used in the Semantic Cache Assistant.
+The project follows a modular backend/frontend architecture. The current
+implementation focuses on the corpus and retrieval core.
 
-### High-Level Architecture
+### High-Level Target Architecture
 
 ``` mermaid
 flowchart TD
@@ -168,51 +215,70 @@ flowchart TD
     H --> RR[FlashRank Reranking]
     RR --> X[Optional HyDE / Parent-Child]
 
-    X --> G[Groq Generator]
+    X --> G[LLM Generator]
     G --> SC[Optional Self-Check]
     SC --> O[Answer with Citations]
 
-    O --> J[Gemini Evaluation]
+    O --> J[Independent Evaluation Judge]
     R --> T[Pipeline Traces and Metrics]
     J --> E[Evaluation Results]
 ```
 
-This diagram represents the intended system. Components will be
-implemented and verified milestone by milestone.
+This diagram represents the intended system. Components are implemented
+and verified milestone by milestone; it is not a claim that the complete
+pipeline currently exists.
 
-### Backend Architecture
+### Current Retrieval Core
 
-The backend contains the core retrieval engine, API layer, schemas, and
-application services.
+``` mermaid
+flowchart TD
+    DOCS[Markdown Corpus] --> LOAD[Corpus Loader]
+    LOAD --> CHUNK[Heading-aware Parent-Child Chunking]
+    CHUNK --> STORE[ChunkStore]
+
+    STORE --> BM25[BM25 Retriever]
+    STORE --> DENSE[Dense Retriever]
+
+    DENSE --> CACHE[Embedding Cache]
+    BM25 --> RESULT[RetrievalResult]
+    DENSE --> RESULT
+```
+
+BM25 and dense retrieval currently operate independently. Their results
+are not yet fused.
+
+### Backend Structure
+
+The currently relevant implementation files include:
 
 ``` text
 backend/
-└── app/
-    ├── api/
-    │   └── routes/
-    ├── core/
-    │   ├── interfaces.py
-    │   ├── chunking.py
-    │   ├── corpus.py
-    │   ├── retrieval_bm25.py
-    │   ├── retrieval_dense.py
-    │   ├── hybrid.py
-    │   ├── reranker.py
-    │   ├── hyde.py
-    │   ├── parent_child.py
-    │   ├── metrics.py
-    │   ├── generator.py
-    │   ├── selfcheck.py
-    │   ├── judge.py
-    │   ├── rag.py
-    │   └── cache_adapter.py
-    ├── schemas/
-    ├── services/
-    ├── dependencies.py
-    └── main.py
+├── app/
+│   └── core/
+│       ├── interfaces.py
+│       ├── corpus.py
+│       ├── chunking.py
+│       ├── parent_child.py
+│       ├── store.py
+│       ├── bm25.py
+│       ├── dense.py
+│       └── embedding_cache.py
+└── tests/
+    ├── fakes.py
+    ├── test_bm25.py
+    ├── test_store.py
+    ├── test_embedding_cache.py
+    ├── test_dense.py
+    ├── test_real_corpus.py
+    └── test_dense_real_model.py
 ```
 
-### Frontend Architecture
+Additional API, service, generation, and evaluation modules will be
+introduced in later milestones.
+
+### Frontend
+
+The planned frontend structure is:
 
 ``` text
 frontend/
@@ -225,7 +291,7 @@ frontend/
     └── loader.py
 ```
 
-The frontend will provide:
+The frontend is intended to provide:
 
 -   Project overview and pipeline explanation.
 -   Retrieval Lab for experimenting with retrieval strategies.
@@ -264,19 +330,19 @@ Bootstrap Confidence Intervals
 Ablation Results
 ```
 
-Generation evaluation follows a separate process:
+Generation evaluation will follow a separate process:
 
 ``` text
 Retrieved Context
        |
        v
-Groq Answer Generator
+LLM Answer Generator
        |
        v
 Generated Answer
        |
        v
-Gemini Evaluation Judge
+Independent Evaluation Judge
        |
        v
 Faithfulness and Correctness
@@ -291,92 +357,110 @@ The generator's answer will never be used as its own ground truth.
 
 ## Retrieval Strategies
 
-The project will implement eight retrieval configurations.
+The project intends to compare eight retrieval configurations. Only BM25
+and dense MiniLM are implemented at the current milestone.
 
-  -----------------------------------------------------------------------
-  \#                      Configuration           Description
-  ----------------------- ----------------------- -----------------------
-  1                       BM25                    Lexical retrieval using
-                                                  keyword matching
+  ------------------------------------------------------------------------
+                     \# Configuration    Description      Status
+  --------------------- ---------------- ---------------- ----------------
+                      1 BM25             Lexical          Implemented
+                                         retrieval using
+                                         keyword matching
 
-  2                       Dense MiniLM            Semantic retrieval
-                                                  using MiniLM embeddings
+                      2 Dense MiniLM     Semantic         Implemented
+                                         retrieval using
+                                         MiniLM
+                                         embeddings
 
-  3                       Dense BGE               Semantic retrieval
-                                                  using BGE-small
-                                                  embeddings
+                      3 Dense BGE        Semantic         Planned
+                                         retrieval using
+                                         BGE-small
+                                         embeddings
 
-  4                       Hybrid RRF              BM25 and MiniLM
-                                                  combined using
-                                                  Reciprocal Rank Fusion
+                      4 Hybrid RRF       BM25 and MiniLM  Planned
+                                         combined using
+                                         Reciprocal Rank
+                                         Fusion
 
-  5                       Hybrid + TinyBERT       Hybrid retrieval
-                                                  followed by FlashRank
-                                                  TinyBERT reranking
+                      5 Hybrid +         Hybrid retrieval Planned
+                        TinyBERT         followed by
+                                         FlashRank
+                                         TinyBERT
+                                         reranking
 
-  6                       Hybrid + MiniLM-L12     Hybrid retrieval
-                                                  followed by FlashRank
-                                                  MiniLM-L12 reranking
+                      6 Hybrid +         Hybrid retrieval Planned
+                        MiniLM-L12       followed by
+                                         FlashRank
+                                         MiniLM-L12
+                                         reranking
 
-  7                       Hybrid + Parent-Child   Hybrid retrieval,
-                                                  reranking, and
-                                                  parent-context
-                                                  expansion
+                      7 Hybrid +         Hybrid           Planned
+                        Parent-Child     retrieval,
+                                         reranking, and
+                                         parent-context
+                                         expansion
 
-  8                       Hybrid + HyDE           Hybrid retrieval with
-                                                  hypothetical document
-                                                  expansion
-  -----------------------------------------------------------------------
+                      8 Hybrid + HyDE    Hybrid retrieval Planned
+                                         with
+                                         hypothetical
+                                         document
+                                         expansion
+  ------------------------------------------------------------------------
 
 ### 1. BM25 Retrieval
 
 BM25 provides a lexical retrieval baseline.
 
-It will support:
+The current implementation supports:
 
 -   Lowercase normalization.
--   Stopword removal.
--   Preservation of technical identifiers.
--   Retrieval of the top-k relevant chunks.
--   Ranking based on lexical relevance.
+-   Tokenization that preserves technical identifiers.
+-   Indexing of complete underscore-separated identifiers and their
+    components.
+-   Top-k retrieval.
+-   BM25 scoring with configurable `k1` and `b`.
+-   Deterministic tie-breaking by chunk order.
+-   Empty results when no query terms match.
 
-Technical identifiers such as `CACHE_DISTANCE_THRESHOLD` will be
-preserved as searchable tokens.
+The implementation is custom and is located in
+`backend/app/core/bm25.py`.
 
 ### 2. Dense Retrieval
 
 Dense retrieval uses Sentence Transformers to convert queries and
 document chunks into vector representations.
 
-Two embedding models will be evaluated:
+**Implemented model:**
 
--   all-MiniLM-L6-v2
+-   `sentence-transformers/all-MiniLM-L6-v2`
+
+**Planned comparison model:**
+
 -   BGE-small
 
-The implementation will use normalized embeddings and cosine similarity.
-
-Embeddings will be cached on disk using corpus and model identifiers to
-avoid unnecessary recomputation.
+The current implementation uses normalized embeddings and cosine
+similarity. Document embeddings are cached on disk using a key derived
+from the corpus content hash, model name, and document prefix.
 
 ### 3. Hybrid Retrieval
 
-Hybrid retrieval combines BM25 and dense retrieval using Reciprocal Rank
-Fusion.
+Hybrid retrieval will combine BM25 and dense retrieval using Reciprocal
+Rank Fusion.
 
-The planned implementation:
+Planned workflow:
 
 -   Retrieve the top 50 candidates from BM25.
 -   Retrieve the top 50 candidates from dense search.
--   Combine rankings using RRF with k = 60.
+-   Combine rankings using RRF with `k = 60`.
 -   Produce a fused candidate list.
 -   Pass the top 20 candidates to the next pipeline stage.
 
 ### 4. Cross-Encoder Reranking
 
-FlashRank will rerank the candidates using two models:
+FlashRank will rerank candidates using two models:
 
--   ms-marco-TinyBERT-L-2-v2
--   ms-marco-MiniLM-L-12-v2
+-   `ms-marco-TinyBERT-L-2-v2`
+-   `ms-marco-MiniLM-L-12-v2`
 
 The planned workflow takes the top 20 fused candidates and returns the
 top 5 reranked results.
@@ -385,13 +469,13 @@ top 5 reranked results.
 
 HyDE generates a hypothetical passage related to the user's question.
 
-The planned retrieval process:
+Planned retrieval process:
 
--   Send the original question to Groq.
+-   Send the original question to an LLM.
 -   Generate a hypothetical passage of approximately 60 words.
 -   Use the hypothetical passage for dense retrieval.
 -   Use the original question for BM25 retrieval.
--   Combine the results using the hybrid retrieval pipeline.
+-   Combine results using the hybrid retrieval pipeline.
 -   Fall back to the original query if the HyDE call fails.
 
 The pipeline will record the additional LLM call and its latency.
@@ -401,30 +485,34 @@ The pipeline will record the additional LLM call and its latency.
 Parent-child retrieval allows the system to search smaller chunks while
 returning broader contextual passages.
 
-The planned strategy:
+The corpus pipeline currently creates parent-child relationships.
+Parent-context expansion is not yet part of the retrieval pipeline.
 
--   Split documents into parent chunks of approximately 600 tokens.
--   Split each parent into child chunks of approximately 200 tokens.
+Planned retrieval strategy:
+
+-   Split documents into parent chunks targeting approximately 600
+    tokens.
+-   Split each parent into child chunks targeting 200 tokens.
 -   Maintain exact parent-child relationships.
 -   Search child chunks.
 -   Return matching parent contexts in rank order.
 -   Deduplicate parent contexts.
 -   Respect a configurable context token budget.
 
-Parent chunks will be created first, and child chunks will be split
-inside their respective parents to preserve correct relationships.
+Parent chunks are created first, and child chunks are split inside their
+respective parents to preserve correct relationships.
 
 ------------------------------------------------------------------------
 
 ## Corpus Design
 
-The evaluation strategy uses two independent corpora.
+The evaluation strategy is intended to use two independent corpora.
 
 ### 1. Custom Demonstration Corpus
 
-The custom corpus will contain approximately 25--30 Markdown documents.
+The current Markdown corpus contains 27 documents.
 
-It will cover topics such as:
+It covers topics such as:
 
 -   Retrieval-Augmented Generation.
 -   Embeddings and vector similarity.
@@ -440,11 +528,11 @@ It will cover topics such as:
 -   Semantic caching.
 -   RAG system architecture.
 
-The corpus will also include exact technical identifiers and realistic
-terminology to test keyword retrieval.
+The corpus includes technical identifiers and realistic terminology to
+test keyword retrieval.
 
-The evaluation dataset will contain approximately 40--60 questions
-across four categories:
+The planned evaluation dataset will contain approximately 40--60
+questions across four categories:
 
   Category        Purpose
   --------------- --------------------------------------------------
@@ -453,18 +541,17 @@ across four categories:
   Multi-section   Test retrieval across multiple document sections
   Hard-negative   Test whether the system correctly abstains
 
-Questions will be divided into approximately 40% development and 60%
-test data.
+Questions will be divided into development and test sets. The final
+split and labels will be documented when the evaluation dataset is
+created.
 
 ### 2. Public Benchmark --- BEIR SciFact
 
-The second corpus will use the public BEIR SciFact benchmark.
+The second corpus is planned to use the public BEIR SciFact benchmark.
 
-It contains approximately 5,000 scientific abstracts and around 300 test
-queries with relevance judgments.
-
-The corpus will be downloaded and cached through a dedicated script
-rather than committed to Git.
+It contains scientific abstracts and test queries with relevance
+judgments. The corpus will be downloaded and cached through a dedicated
+script rather than committed to Git.
 
 Dataset licensing will be checked before redistribution or publication.
 
@@ -472,7 +559,8 @@ Dataset licensing will be checked before redistribution or publication.
 
 ## Evaluation Strategy
 
-Evaluation is the central engineering objective of this project.
+Evaluation is a central engineering objective of this project. Formal
+retrieval evaluation has not yet been implemented.
 
 ### Retrieval Metrics
 
@@ -495,7 +583,7 @@ Evaluation is the central engineering objective of this project.
 
 ### Gold-Label Design
 
-For the custom corpus, ground truth will use:
+For the custom corpus, ground truth is intended to use:
 
 -   `doc_id`
 -   Verbatim evidence text
@@ -516,7 +604,7 @@ relevance judgments.
 
 ### Statistical Evaluation
 
-The evaluation harness will include:
+The evaluation harness is planned to include:
 
 -   Development/test separation.
 -   Seeded bootstrap confidence intervals.
@@ -530,7 +618,8 @@ test results will be reported without tuning against the test set.
 
 ### Retrieval Ablation
 
-All eight retrieval variants will be evaluated against both corpora.
+All eight retrieval variants are intended to be evaluated against both
+corpora.
 
 The final comparison will examine:
 
@@ -541,17 +630,84 @@ The final comparison will examine:
 -   p50 and p95 latency.
 -   Performance across question categories.
 
-The objective is not to assume hybrid retrieval is always better. The
-experiments must establish whether hybrid retrieval and reranking
+The objective is not to assume hybrid retrieval is always better.
+Experiments must establish whether hybrid retrieval and reranking
 outperform the strongest individual retrieval baseline.
+
+------------------------------------------------------------------------
+
+## Initial Retrieval Benchmark
+
+The M2 smoke benchmark compares BM25 and dense MiniLM retrieval on the
+current demonstration corpus. It is a latency and behavior smoke test,
+not a formal relevance evaluation.
+
+**Benchmark configuration:**
+
+-   160 child chunks.
+-   110 parent chunks.
+-   10 fixed retrieval queries.
+-   Top-3 results displayed for each retriever.
+-   Dense model: `sentence-transformers/all-MiniLM-L6-v2`.
+-   Dense embedding dimension: 384.
+-   Document embedding cache: hit.
+
+**Observed local measurements from one run:**
+
+  Measurement                        BM25                  Dense
+  ---------------------------- ---------- ----------------------
+  Index initialization           21.97 ms   13.13 ms (cache hit)
+  Median query latency (p50)      1.69 ms               58.65 ms
+  p95 query latency               1.89 ms               85.24 ms
+  Minimum query latency           1.10 ms               44.70 ms
+  Maximum query latency           1.92 ms               88.51 ms
+
+Dense model warm-up took approximately 2196.29 ms in that run. This is
+separate from steady-state query latency.
+
+Observations:
+
+-   BM25 is effective when queries contain exact terminology, keywords,
+    or identifiers.
+-   Dense retrieval can improve results when queries use semantic
+    paraphrases.
+-   Semantic similarity does not guarantee factual relevance.
+-   A cold first query can be slower because the embedding model is
+    loaded lazily.
+-   Warm-up should be performed before measuring steady-state latency.
+-   Cached document embeddings reduce subsequent initialization work.
+
+These figures are local observations from one run, not universal
+performance guarantees. The fixed query set is too small to establish
+retrieval quality statistically.
+
+### Embedding Input-Length Validation
+
+The chunking tokenizer is used for token counting and offset-based
+splitting. Its warning threshold was raised to avoid a misleading
+warning when tokenizing a long source section for preprocessing; this
+does not change chunk boundaries or the embedding model's input limit.
+
+A separate validation of contextual child text found:
+
+  Measurement                                     Result
+  ----------------------------------------- ------------
+  MiniLM maximum sequence length              256 tokens
+  Longest contextual child chunk              222 tokens
+  Contextual chunks exceeding model limit              0
+
+All 160 contextual child chunks in the measured corpus fit within the
+embedding model's configured sequence-length limit.
 
 ------------------------------------------------------------------------
 
 ## Generation and Evaluation
 
-### Groq Generation
+Generation and answer evaluation are planned for a later milestone.
 
-Groq will be used for answer generation.
+### LLM Generation
+
+The intended generation provider is Groq.
 
 Planned behavior:
 
@@ -562,16 +718,16 @@ Planned behavior:
 -   Return an abstention response when the answer is not present in the
     documents.
 
-The planned generation model is:
-
-`openai/gpt-oss-120b`
+The intended generation model is `openai/gpt-oss-120b`. Model
+availability and provider configuration will be verified when generation
+is implemented.
 
 ### Grounding Self-Check
 
 An optional second LLM call will evaluate whether the generated answer
 is supported by the retrieved context.
 
-The verifier will classify answers as:
+The verifier is intended to classify answers as:
 
 -   `GROUNDED`
 -   `PARTIAL`
@@ -579,13 +735,12 @@ The verifier will classify answers as:
 
 Unsupported answers will be replaced with an abstention response.
 
-Both generator and verifier will receive the exact same context string.
-This will be enforced through automated tests.
+Both generator and verifier should receive the exact same context
+string. This behavior will be enforced through automated tests.
 
-### Gemini Evaluation Judge
+### Independent Evaluation Judge
 
-Gemini will independently evaluate generated answers against manually
-authored gold answers.
+Google Gemini is the planned independent evaluation judge.
 
 The judge will evaluate:
 
@@ -595,18 +750,16 @@ The judge will evaluate:
 
 Judge results will be cached locally to avoid repeated API calls.
 
-A sample of approximately 10 judge decisions will be manually inspected
-to identify disagreements and limitations.
-
-Generation evaluation will compare the best retrieval configuration with
-and without self-check.
+A sample of judge decisions will be manually inspected to identify
+disagreements and limitations. Generation evaluation will compare the
+best retrieval configuration with and without self-check.
 
 ------------------------------------------------------------------------
 
 ## Integration with P1 --- Semantic Cache Assistant
 
-The completed P1 Semantic Cache Assistant will be integrated into P2
-through a dedicated cache adapter.
+The completed P1 Semantic Cache Assistant is planned for integration
+into P2 through a dedicated cache adapter.
 
 Planned position:
 
@@ -628,86 +781,52 @@ The integration will reuse the existing P1 semantic-cache logic rather
 than duplicate its implementation.
 
 The adapter will isolate cache-specific behavior from the retrieval
-engine.
-
-The integration is planned for M6, after the core retrieval and
+engine. This integration is planned for M6, after the core retrieval and
 evaluation pipeline has been implemented.
 
 ------------------------------------------------------------------------
 
 ## Project Structure
 
+The following shows the current core files alongside directories planned
+for later milestones. Not every planned file exists yet.
+
 ``` text
 hybrid-rag-assistant/
-│
 ├── backend/
 │   ├── app/
-│   │   ├── api/
-│   │   │   └── routes/
-│   │   │       └── rag.py
 │   │   ├── core/
 │   │   │   ├── interfaces.py
-│   │   │   ├── chunking.py
 │   │   │   ├── corpus.py
-│   │   │   ├── retrieval_bm25.py
-│   │   │   ├── retrieval_dense.py
-│   │   │   ├── hybrid.py
-│   │   │   ├── reranker.py
-│   │   │   ├── hyde.py
+│   │   │   ├── chunking.py
 │   │   │   ├── parent_child.py
-│   │   │   ├── metrics.py
-│   │   │   ├── generator.py
-│   │   │   ├── selfcheck.py
-│   │   │   ├── judge.py
-│   │   │   ├── rag.py
-│   │   │   └── cache_adapter.py
-│   │   ├── schemas/
-│   │   ├── services/
-│   │   ├── dependencies.py
-│   │   └── main.py
-│   │
+│   │   │   ├── store.py
+│   │   │   ├── bm25.py
+│   │   │   ├── dense.py
+│   │   │   └── embedding_cache.py
+│   │   ├── api/                 # Planned
+│   │   ├── schemas/              # Planned
+│   │   └── services/             # Planned
 │   └── tests/
-│
-├── frontend/
-│   ├── app.py
-│   ├── pages/
-│   │   └── 1_Retrieval_Lab.py
-│   ├── components/
-│   └── utils/
-│       ├── theme.py
-│       └── loader.py
-│
+├── frontend/                    # Planned
 ├── data/
 │   ├── docs/
-│   └── eval/
-│
+│   └── eval/                    # Planned
 ├── scripts/
-│   ├── download_scifact.py
-│   ├── evaluate_retrieval.py
-│   ├── evaluate_generation.py
-│   └── plot_ablation.py
-│
-├── results/
-│
+│   ├── smoke_bm25.py
+│   └── smoke_retrieval.py
+├── results/                     # Planned
 ├── docs/
-│   └── architecture.md
-│
+│   ├── architecture.md
+│   └── notes_m2.md
 ├── .github/
 │   └── workflows/
-│       └── ci.yml
-│
 ├── .env.example
 ├── .gitignore
-├── Dockerfile
-├── docker-compose.yml
-├── LICENSE
 ├── pyproject.toml
 ├── uv.lock
 └── README.md
 ```
-
-This represents the intended final structure. Additional implementation
-files and tests will be introduced as required by each milestone.
 
 ------------------------------------------------------------------------
 
@@ -715,16 +834,18 @@ files and tests will be introduced as required by each milestone.
 
 ### Prerequisites
 
--   Python 3.13.3 or compatible.
+-   Python 3.13.
 -   uv.
 -   Git.
--   Groq API key for generation and HyDE.
--   Gemini API key for generation evaluation.
+
+A Hugging Face account/token is optional for public model downloads, but
+authentication can help avoid anonymous Hub rate limits. API keys for
+Groq and Gemini are not needed for the current retrieval-only milestone.
 
 ### 1. Clone the Repository
 
 ``` powershell
-git clone https://github.com/YOUR-USERNAME/hybrid-rag-assistant.git
+git clone https://github.com/siddhantjain603/hybrid-rag-assistant.git
 cd hybrid-rag-assistant
 ```
 
@@ -734,61 +855,53 @@ cd hybrid-rag-assistant
 uv sync
 ```
 
-### 3. Activate the Virtual Environment
+### 3. Run the Fast Test Suite
 
 ``` powershell
-.venv\Scripts\activate
+uv run pytest -m "not slow" -q
 ```
 
-### 4. Configure Environment Variables
+The real-model integration test is marked `slow` because it may need to
+download and load the embedding model.
 
-Create a local `.env` file:
+### 4. Run the Real-Model Integration Test
 
 ``` powershell
-Copy-Item .env.example .env
+uv run pytest backend\tests\test_dense_real_model.py -m slow -q -s
 ```
 
-Add the required credentials to `.env`.
-
-  Variable           Purpose
-  ------------------ ---------------------------
-  `GROQ_API_KEY`     Groq API authentication
-  `GEMINI_API_KEY`   Gemini API authentication
-  `GROQ_MODEL`       Groq generation model
-  `GEMINI_MODEL`     Gemini evaluation model
-  `APP_ENV`          Application environment
-
-Never commit `.env` or actual API credentials to GitHub.
-
-### 5. Run Tests
-
-``` powershell
-uv run pytest
-```
-
-### 6. Run Code Quality Checks
+### 5. Run Code Quality Checks
 
 ``` powershell
 uv run ruff check .
-```
-
-### 7. Check Formatting
-
-``` powershell
 uv run ruff format --check .
 ```
 
-### 8. Run the Streamlit Application
+### 6. Run the Retrieval Smoke Benchmark
 
-Once the frontend milestone is implemented:
+``` powershell
+uv run python -m scripts.smoke_retrieval
+```
+
+The script builds the corpus store, initializes BM25 and dense
+retrieval, reports cache status, warms up the dense model, and prints
+top results and latency measurements.
+
+### 7. Environment Variables
+
+The current retrieval milestone does not require LLM API credentials.
+When generation and evaluation are implemented, environment variables
+will be documented in `.env.example`.
+
+Never commit `.env` or actual API credentials to GitHub.
+
+### 8. Future Application Commands
+
+Once the corresponding milestones are implemented:
 
 ``` powershell
 uv run streamlit run frontend/app.py
 ```
-
-### 9. Run the FastAPI Backend
-
-Once the API milestone is implemented:
 
 ``` powershell
 uv run uvicorn backend.app.main:app --reload
@@ -798,67 +911,60 @@ uv run uvicorn backend.app.main:app --reload
 
 ## Development Roadmap
 
-The project will be implemented in seven milestones.
+The project is divided into seven milestones.
 
 ### Milestone 1 --- Repository, Corpus and Chunking
 
-**Status: IN PROGRESS**
+**Status: COMPLETE**
 
 -   [x] Initialize repository using Git.
--   [x] Configure Python 3.13.3 using uv.
--   [x] Create virtual environment.
--   [x] Establish project directory structure.
--   [x] Configure runtime dependencies.
--   [x] Configure development dependencies.
+-   [x] Configure Python 3.13 using uv.
+-   [x] Create virtual environment and project directory structure.
+-   [x] Configure runtime and development dependencies.
 -   [x] Configure Ruff and Pytest.
 -   [x] Create `.gitignore`.
--   [ ] Complete project README and configuration.
--   [ ] Set up GitHub Actions CI.
--   [ ] Create 25--30 Markdown knowledge documents.
--   [ ] Implement Markdown corpus loader.
--   [ ] Implement corpus hashing.
--   [ ] Implement heading-aware flat chunking.
--   [ ] Implement parent-child chunking.
--   [ ] Add automated chunking and corpus tests.
--   [ ] Verify all M1 acceptance criteria.
+-   [x] Create the Markdown knowledge corpus.
+-   [x] Implement Markdown corpus loader.
+-   [x] Implement deterministic document identifiers and corpus hashing.
+-   [x] Implement heading-aware flat chunking.
+-   [x] Implement parent-child chunking.
+-   [x] Add automated corpus and chunking tests.
+-   [x] Verify M1 acceptance criteria.
 
-**M1 acceptance criteria:**
+### Milestone 2 --- Retrievers and Shared Interface
 
--   No child chunk exceeds 200 MiniLM tokens.
--   No chunk is empty.
--   Overlap is exactly 40 tokens within a section where applicable.
--   Every child has exactly one parent.
--   Parent text contains its child text.
--   Corpus hash changes when any document changes.
--   Ruff, Pytest, and CI pass.
+**Status: IMPLEMENTATION COMPLETE --- FINAL VALIDATION AND RELEASE
+PENDING**
 
-### Milestone 2 --- Baseline Retrievers and Interfaces
-
-**Status: NOT STARTED**
-
--   [ ] Implement `Chunk`, `Retriever`, and `TraceEvent` interfaces.
--   [ ] Implement BM25 retrieval.
--   [ ] Preserve technical identifiers in BM25 tokenization.
--   [ ] Implement dense MiniLM retrieval.
--   [ ] Implement dense BGE-small retrieval.
--   [ ] Implement normalized embedding storage.
--   [ ] Implement corpus-aware embedding cache invalidation.
--   [ ] Add retrieval tracing.
--   [ ] Test retrieval using exact-term and paraphrase queries.
--   [ ] Verify retrieval latency targets.
--   [ ] Test the common retriever interface using a fake retriever.
+-   [x] Implement shared `Retriever`, `RetrievalHit`, `RetrievalResult`,
+    and `TraceEvent` interfaces.
+-   [x] Implement shared `ChunkStore`.
+-   [x] Implement BM25 retrieval.
+-   [x] Preserve technical identifiers in BM25 tokenization.
+-   [x] Implement dense MiniLM retrieval.
+-   [ ] Implement and evaluate dense BGE-small retrieval.
+-   [x] Implement normalized embedding storage.
+-   [x] Implement content-aware embedding cache invalidation.
+-   [x] Add retrieval tracing.
+-   [x] Test exact-term and paraphrase queries.
+-   [x] Implement fake encoder and retriever tests.
+-   [x] Implement real-model integration test.
+-   [x] Create retrieval smoke benchmark.
+-   [x] Document architecture and benchmark observations.
+-   [ ] Complete final repository-wide validation.
+-   [ ] Verify GitHub Actions CI for M2.
+-   [ ] Commit and push M2.
 
 **M2 acceptance criteria:**
 
--   BM25 retrieves the exact chunk as the top result for an exact-term
-    query.
--   Dense retrieval retrieves the expected semantic-cache document for a
-    paraphrase query.
--   Both retrievers return the required top-k metadata.
--   Warm retrieval remains below the target latency on the demonstration
-    corpus.
--   Embedding caches invalidate when the corpus changes.
--   Unchanged corpora reuse cached embeddings.
+-   Both implemented retrievers use the shared retrieval interface.
+-   BM25 handles exact terminology and technical identifiers.
+-   Dense retrieval supports semantic similarity.
+-   Both retrievers return ranked results with metadata.
+-   Embedding cache reuses unchanged document embeddings.
+-   Cache invalidates when document content changes.
+-   Automated tests cover storage, retrieval, and caching.
+-   Benchmark reports retrieval latency and cache behavior.
 
 ### Milestone 3 --- Hybrid Retrieval and Advanced Retrieval
 
@@ -881,8 +987,8 @@ The project will be implemented in seven milestones.
 
 -   RRF passes hand-calculated ranking tests.
 -   Reranking changes result ordering for at least one test query.
--   HyDE performs exactly one LLM call per query.
--   HyDE falls back to the original query on failure.
+-   HyDE performs one LLM call per query and falls back to the original
+    query on failure.
 -   Parent-child retrieval deduplicates parent contexts.
 -   All retrieval variants are selectable through configuration.
 -   Stage latency is recorded for every retrieval stage.
@@ -920,17 +1026,17 @@ The project will be implemented in seven milestones.
 
 **Status: NOT STARTED**
 
--   [ ] Implement Groq answer generation.
+-   [ ] Implement LLM answer generation.
 -   [ ] Implement source citations.
 -   [ ] Implement document-based abstention.
 -   [ ] Implement grounding self-check.
 -   [ ] Test identical context input for generator and verifier.
--   [ ] Implement Gemini evaluation judge.
+-   [ ] Implement independent evaluation judge.
 -   [ ] Implement judge-result caching.
 -   [ ] Implement rate-limit backoff.
--   [ ] Create 8--10 abstention questions.
+-   [ ] Create abstention questions.
 -   [ ] Compare generation with and without self-check.
--   [ ] Manually inspect approximately 10 judge decisions.
+-   [ ] Manually inspect judge decisions.
 -   [ ] Document judge limitations.
 
 **M5 acceptance criteria:**
@@ -976,8 +1082,6 @@ The project will be implemented in seven milestones.
 
 ## Engineering Principles
 
-The following rules govern implementation and evaluation.
-
 1.  Gold labels must be independent of generated answers.
 2.  Retrieval metrics must be calculated from ground-truth labels, not
     LLM judgments.
@@ -1000,7 +1104,7 @@ The following rules govern implementation and evaluation.
 
 The following features are intentionally outside P2:
 
-  Feature                        Planned Project
+  Feature                        Planned project
   ------------------------------ -----------------
   Input/output guardrails        P3
   PII detection and protection   P3
@@ -1013,8 +1117,6 @@ The following features are intentionally outside P2:
 P2 focuses on retrieval quality, evaluation, generation, and reusable
 interfaces. It will use plain Python orchestration and typed
 configuration.
-
-------------------------------------------------------------------------
 
 ## Future Integration
 
@@ -1037,18 +1139,19 @@ in P2.
 
 ## Project Status
 
-**Current phase:** Initial repository setup.
+**Current phase:** M2 --- Retrievers and Shared Interface.
 
-The project has a Python 3.13.3 environment, uv dependency management,
-the agreed P1-aligned directory architecture, runtime and development
-dependencies, Ruff and Pytest configuration, and an initial environment
-template.
+M1 is complete. The M2 implementation includes the shared retrieval
+interface, `ChunkStore`, BM25, dense MiniLM retrieval, embedding cache,
+automated tests, real-model integration test, and smoke benchmark.
 
-Core retrieval functionality and evaluation experiments have not yet
-been implemented.
+The remaining M2 work is final repository-wide validation, M2 CI
+verification, and commit/release.
 
-All performance claims, evaluation metrics, and benchmark comparisons
-will be added only after they have been measured and verified.
+The next milestone is M3 --- Hybrid Retrieval and Advanced Retrieval.
+
+All performance claims and evaluation results will be reported only
+after measurement and verification.
 
 ------------------------------------------------------------------------
 

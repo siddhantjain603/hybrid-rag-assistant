@@ -1,0 +1,15 @@
+﻿# Keyword-focused queries
+What do the BM25 parameters k1 and b control?
+How does an inverted index make lexical retrieval more efficient?
+Why is Azure Cosmos DB 429 throttling a good query for BM25?
+What role does the smoothing constant k = 60 play in Reciprocal Rank Fusion?
+
+# Paraphrase-focused queries
+How can search find a passage about reducing response delays when the user asks how to make answers appear faster?
+How can a retrieval system find relevant information when the user describes an idea using different words from the source document?
+How are questions and document passages represented so that a search can find passages with similar meanings?
+Why might a semantically similar passage still fail to provide a factually relevant answer?
+
+# Hard queries
+Two retrievers return overlapping results with incomparable score scales. How should the system combine their rankings, remove duplicate chunks, and handle ties consistently?
+If two passages have nearly identical BM25 scores but different ranks, what information does RRF ignore, and how does weighted score fusion differ?

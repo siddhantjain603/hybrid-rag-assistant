@@ -14,7 +14,9 @@ MIN_TOKENS = 60
 @lru_cache(maxsize=1)
 def get_tokenizer():
     """Load and cache the tokenizer on first use."""
-    return AutoTokenizer.from_pretrained(TOKENIZER_NAME)
+    tokenizer = AutoTokenizer.from_pretrained(TOKENIZER_NAME)
+    tokenizer.model_max_length = 1_000_000
+    return tokenizer
 
 
 @dataclass(frozen=True)

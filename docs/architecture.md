@@ -122,14 +122,43 @@ The planned evaluation layer includes:
 
 ## 6. Implementation Status
 
-The initial milestone focuses on repository setup, corpus loading, and chunking.
+### M1 — Corpus and Chunking
 
-Implemented and tested:
-- Markdown corpus loading.
-- Deterministic document identifiers.
-- Corpus hashing.
+**Implemented and tested:**
+- Markdown corpus loading and deterministic document identifiers.
+- Corpus hashing and content hashing.
 - Heading-aware flat chunking.
-- Parent-child chunking.
-- Automated tests for corpus and chunking behavior.
+- Parent-child chunking with configurable token limits and overlap.
+- Character-offset preservation.
+- Automated tests for corpus loading and chunking behavior.
 
-Remaining components belong to later implementation milestones.
+### M2 — Retrievers and Shared Interface
+
+**Implemented and tested:**
+- Shared retrieval contracts: `Retriever`, `RetrievalHit`, `RetrievalResult`, and `TraceEvent`.
+- Shared `ChunkStore` for ordered child chunks and parent-child relationships.
+- BM25 lexical retrieval with an inverted index and identifier-preserving tokenization.
+- Dense retrieval using Sentence Transformers and `all-MiniLM-L6-v2`.
+- Configurable encoder interface supporting alternative embedding models and test doubles.
+- Disk-based embedding cache with content-aware cache keys and validation.
+- Retrieval smoke benchmark using a fixed set of 10 evaluation queries.
+- Automated tests covering retrievers, storage, caching, and real-model integration.
+
+**Initial benchmark observations:**
+- BM25 median query latency: approximately 1.69 ms.
+- Dense median query latency: approximately 58.65 ms.
+- Dense document embeddings are cached between runs.
+- BM25 performs well on exact terminology; dense retrieval helps with semantic paraphrases.
+
+### Planned Milestones
+
+- Hybrid retrieval and Reciprocal Rank Fusion (RRF).
+- Cross-encoder reranking.
+- Query transformation and HyDE.
+- Parent-context retrieval integration.
+- Grounded answer generation.
+- Retrieval and answer evaluation.
+- FastAPI backend and Streamlit interface.
+- Observability and experiment reporting.
+
+Implementation status is updated only after the corresponding code and tests are completed.
