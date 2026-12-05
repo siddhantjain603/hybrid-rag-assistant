@@ -1,3 +1,4 @@
+import argparse
 from pathlib import Path
 from statistics import median
 from time import perf_counter
@@ -14,13 +15,49 @@ CACHE_DIR = ROOT_DIR / ".cache" / "embeddings"
 TOP_K = 3
 
 
+def parse_args() -> argparse.Namespace:
+    parser = argparse.ArgumentParser(
+        description="Run BM25 and dense retrieval smoke tests and benchmarks."
+    )
+    parser.add_argument(
+        "--queries-file",
+        type=Path,
+        default=QUERY_FILE,
+        help="Path to the evaluation query file.",
+    )
+    parser.add_argument(
+        "--bench",
+        type=int,
+        default=1,
+        help="Number of measured repetitions per query (default: 1).",
+    )
+
+    args = parser.parse_args()
+
+    if args.bench < 1:
+        parser.error("--bench must be at least 1")
+
+    if not args.queries_file.is_absolute():
+        args.queries_file = (ROOT_DIR / args.queries_file).resolve()
+
+    if not args.queries_file.is_file():
+        parser.error(f"Query file does not exist: {args.queries_file}")
+
+    return args
+
+
 def load_queries(path: Path) -> list[str]:
     """Load non-empty evaluation queries, ignoring comments."""
-    return [
+    queries = [
         line.strip()
         for line in path.read_text(encoding="utf-8-sig").splitlines()
         if line.strip() and not line.strip().startswith("#")
     ]
+
+    if not queries:
+        raise ValueError(f"No evaluation queries found in {path}")
+
+    return queries
 
 
 def percentile(values: list[float], percentile_rank: float) -> float:
@@ -66,6 +103,7 @@ def print_latency_summary(label: str, values: list[float]) -> None:
 
     print(
         f"{label}: "
+        f"samples={len(values)} | "
         f"p50={median(values):.2f} ms | "
         f"p95={percentile(values, 0.95):.2f} ms | "
         f"min={min(values):.2f} ms | "
@@ -74,6 +112,9 @@ def print_latency_summary(label: str, values: list[float]) -> None:
 
 
 def main() -> None:
+    args = parse_args()
+    queries = load_queries(args.queries_file)
+
     print("Building shared chunk store...")
     store_start = perf_counter()
     store = build_store(DOCS_DIR)
@@ -100,43 +141,66 @@ def main() -> None:
     print(f"Dense embedding cache: {'HIT' if dense.cache_hit else 'MISS'}")
     print(f"Embedding dimension: {dense._embedding_dim}")
 
-    print("\nWarming up Dense model...")
+    print("\nWarming up retrievers...")
+    bm25.retrieve("warm-up query", k=1)
+
     warmup_start = perf_counter()
     dense.retrieve("warm-up query", k=1)
-    warmup_time_ms = (perf_counter() - warmup_start) * 1000
-    print(f"Dense model warm-up: {warmup_time_ms:.2f} ms")
+    dense_warmup_time_ms = (perf_counter() - warmup_start) * 1000
 
-    queries = load_queries(QUERY_FILE)
+    print(f"Dense model warm-up: {dense_warmup_time_ms:.2f} ms")
 
-    print(f"\nRunning {len(queries)} evaluation queries...")
+    print(f"\nQuery file: {args.queries_file}")
+    print(f"Queries: {len(queries)}")
+    print(f"Repetitions per query: {args.bench}")
+    print(f"Expected samples per retriever: {len(queries) * args.bench}")
+
     bm25_latencies: list[float] = []
     dense_latencies: list[float] = []
 
-    for query_number, query in enumerate(queries, start=1):
-        bm25_result = bm25.retrieve(query, k=TOP_K)
-        dense_result = dense.retrieve(query, k=TOP_K)
+    # Store the first measured result for display.
+    first_results: dict[int, tuple] = {}
 
-        bm25_latencies.append(bm25_result.trace[0].latency_ms)
-        dense_latencies.append(dense_result.trace[0].latency_ms)
+    print("\nRunning retrieval benchmark...")
+
+    for repetition in range(args.bench):
+        for query_index, query in enumerate(queries):
+            bm25_result = bm25.retrieve(query, k=TOP_K)
+            dense_result = dense.retrieve(query, k=TOP_K)
+
+            bm25_latencies.append(bm25_result.trace[0].latency_ms)
+            dense_latencies.append(dense_result.trace[0].latency_ms)
+
+            if repetition == 0:
+                first_results[query_index] = (bm25_result, dense_result)
+
+    for query_index, query in enumerate(queries):
+        bm25_result, dense_result = first_results[query_index]
 
         print("\n" + "=" * 100)
-        print(f"Query {query_number}: {query}")
+        print(f"Query {query_index + 1}: {query}")
 
         print_results("BM25 results:", bm25_result, store)
         print_results("Dense results:", dense_result, store)
 
         print(
-            f"\nLatency | BM25: {bm25_result.trace[0].latency_ms:.2f} ms | "
+            f"\nFirst measured run | "
+            f"BM25: {bm25_result.trace[0].latency_ms:.2f} ms | "
             f"Dense: {dense_result.trace[0].latency_ms:.2f} ms"
         )
 
     print("\n" + "=" * 100)
-    print("RETRIEVAL SUMMARY")
+    print("RETRIEVAL BENCHMARK SUMMARY")
     print(f"Queries evaluated: {len(queries)}")
+    print(f"Repetitions per query: {args.bench}")
+    print(f"Samples per retriever: {len(queries) * args.bench}")
+
     print_latency_summary("BM25 latency", bm25_latencies)
     print_latency_summary("Dense latency", dense_latencies)
+
     print(f"BM25 index construction: {bm25_index_time_ms:.2f} ms")
     print(f"Dense index initialization: {dense_index_time_ms:.2f} ms")
+    print(f"Dense warm-up: {dense_warmup_time_ms:.2f} ms")
     print(f"Dense cache status: {'HIT' if dense.cache_hit else 'MISS'}")
 
 

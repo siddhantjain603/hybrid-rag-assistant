@@ -1,9 +1,13 @@
+from __future__ import annotations
+
 from pathlib import Path
 from time import perf_counter
-from typing import Protocol
+from typing import TYPE_CHECKING, Protocol
 
 import numpy as np
-from sentence_transformers import SentenceTransformer
+
+if TYPE_CHECKING:
+    from sentence_transformers import SentenceTransformer
 
 from backend.app.core.embedding_cache import EmbeddingCache
 from backend.app.core.interfaces import (
@@ -36,6 +40,8 @@ class SentenceTransformerEncoder:
 
     def _get_model(self) -> SentenceTransformer:
         if self._model is None:
+            from sentence_transformers import SentenceTransformer
+
             self._model = SentenceTransformer(
                 self.model_name,
                 device=self.device,
@@ -58,8 +64,6 @@ class SentenceTransformerEncoder:
 
 
 class DenseRetriever:
-    name = "dense"
-
     def __init__(
         self,
         store: ChunkStore,
@@ -68,8 +72,13 @@ class DenseRetriever:
         encoder: Encoder | None = None,
         document_prefix: str = "",
         query_prefix: str = "",
+        name: str = "dense",
     ) -> None:
         self.store = store
+        if not isinstance(name, str) or not name.strip():
+            raise ValueError("name must be a non-empty string")
+
+        self.name = name.strip()
         self.model_name = model_name
         self.encoder = encoder or SentenceTransformerEncoder(model_name)
         self.document_prefix = document_prefix

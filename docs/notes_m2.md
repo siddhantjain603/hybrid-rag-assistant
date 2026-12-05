@@ -1,4 +1,3 @@
-@'
 # M2 — Retrievers and Shared Interface
 
 ## 1. Objective
@@ -94,16 +93,19 @@ A separate validation confirmed:
 
 Therefore, all 160 contextual child chunks fit within the embedding model's configured sequence-length limit.
 
+
 ## 4. Benchmark Results
 
 Benchmark script: `scripts/smoke_retrieval.py`
 
-The benchmark uses:
+The benchmark compares BM25 and dense MiniLM retrieval using:
 - 160 child chunks.
 - 110 parent chunks.
 - 10 fixed retrieval queries.
 - Top-3 results for each retriever.
-- Per-query latency measurements.
+- 5 measured repetitions per query.
+- 50 latency samples per retriever.
+- One warm-up query per retriever, excluded from measured samples.
 
 ### 4.1 Corpus and Index Information
 
@@ -113,32 +115,59 @@ The benchmark uses:
 | Parent chunks | 110 |
 | Corpus hash prefix | `a34ce39711f8` |
 | Content hash prefix | `c96d98b7a8b5` |
-| BM25 index initialization | 21.97 ms |
-| Dense initialization with cache hit | 13.13 ms |
+| BM25 index construction | 36.53 ms |
+| Dense index initialization | 11.58 ms |
 | Dense embedding dimension | 384 |
 | Dense cache status | HIT |
+| Dense model warm-up | 165970.54 ms |
 
 ### 4.2 Query Latency
 
 | Measurement | BM25 | Dense |
 |---|---:|---:|
-| Median (p50) | 1.69 ms | 58.65 ms |
-| p95 | 1.89 ms | 85.24 ms |
-| Minimum | 1.10 ms | 44.70 ms |
-| Maximum | 1.92 ms | 88.51 ms |
+| Samples | 50 | 50 |
+| Median (p50) | 0.78 ms | 48.33 ms |
+| p95 | 1.67 ms | 75.24 ms |
+| Minimum | 0.42 ms | 34.37 ms |
+| Maximum | 3.51 ms | 97.17 ms |
 
-Dense model warm-up took approximately 2196.29 ms in this run.
+The warm-up measurement is excluded from the latency statistics. It includes lazy model loading and is not representative of steady-state retrieval latency.
 
-### 4.3 Observations
+In this local run, BM25 had substantially lower query latency. Dense retrieval incurred embedding inference cost for every query.
 
-- BM25 is effective when queries contain exact terminology, keywords, or identifiers.
-- Dense retrieval can improve results when queries use semantic paraphrases.
+### 4.3 Retrieval Behavior: Where Each Retriever Helped
+
+The following examples compare the first-ranked results from the same queries. These are qualitative observations, not labeled relevance scores.
+
+#### BM25: Stronger Exact-Term Matching
+
+| Query | BM25 top-1 | Dense top-1 | Observation |
+|---|---|---|---|
+| A database request is being rejected with status code 429 because too many requests are being sent. What should I search for? | `08-bm25-and-lexical-retrieval.md` — BM25 Parameters / practical example mentioning Azure Cosmos DB 429 throttling | `26-api-design-for-rag.md` — Request and Response Schemas | BM25 retrieved the specific throttling example. Dense returned generic API schema material. |
+
+This illustrates why lexical retrieval is useful for technical error codes, identifiers, product names, and terminology.
+
+#### Dense: Stronger Semantic Matching in These Examples
+
+| Query | BM25 top-1 | Dense top-1 | Observation |
+|---|---|---|---|
+| How can I find advice about making a slow AI response arrive sooner? | `24-rag-observability-and-tracing.md` — Why Observability? | `25-rag-latency-and-performance.md` — Understanding Latency | Dense retrieved material more directly related to latency optimization. |
+| Why can a result that sounds related to a question still contain evidence that does not answer it? | `14-hyde.md` — Workflow | `18-grounded-generation.md` — What Is Grounded Generation? | Dense retrieved evidence about grounding and relevance rather than a general HyDE workflow. |
+| Two search methods return overlapping results, but their scores use different scales. How can their result lists be merged without counting the same passage twice? | `10-hybrid-retrieval.md` — Basic Architecture | `10-hybrid-retrieval.md` — Weighted Fusion | Dense retrieved the more specific section about combining scores from different retrieval methods. |
+
+These examples show that dense retrieval can find conceptually related passages even when the query and source use different wording.
+
+### 4.4 Limitations and Interpretation
+
+- BM25 performs well when queries contain distinctive terms, identifiers, error codes, or exact technical vocabulary.
+- Dense retrieval can help when queries express concepts using different wording from the source.
 - Semantic similarity does not guarantee factual relevance.
-- The first dense query can be significantly slower if the model has not yet been loaded.
-- Warm-up should be performed before measuring steady-state query latency.
-- Cached document embeddings reduce subsequent initialization work.
+- Query 6 used a replacement paraphrase. Dense retrieval returned latency optimization and streaming material; BM25 returned a less relevant grounded-generation passage.
+- The query set is small and manually written. No gold relevance labels or formal ranking metrics were used.
+- These results do not establish that either retriever is universally more relevant.
+- The latency measurements are local observations and depend on hardware, model loading, cache state, and runtime conditions.
 
-These measurements are from one local run and are not universal performance guarantees.
+A formal comparison requires an independent labeled evaluation set and metrics such as Recall@5, MRR, and nDCG@5.
 
 ## 5. Automated Testing
 
@@ -178,8 +207,8 @@ The real-model test is marked `slow` because it may need to download and load th
 - [x] Real-model integration test.
 - [x] Retrieval smoke benchmark.
 - [x] Tokenizer and embedding input-length validation.
-- [ ] Final repository-wide validation.
-- [ ] CI verification.
-- [ ] Commit and push M2.
-
-'@ | Set-Content docs\notes_m2.md -Encoding utf8
+- [x] Initial M2 implementation committed and pushed.
+- [x] GitHub Actions CI passed for the initial M2 commit.
+- [x] Slow real-model integration test passed locally.
+- [ ] Final repository-wide validation after corrective fixes.
+- [ ] CI verification for the corrective-fix commit.

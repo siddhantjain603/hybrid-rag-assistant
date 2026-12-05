@@ -1,15 +1,15 @@
-﻿# Keyword-focused queries
-What do the BM25 parameters k1 and b control?
-How does an inverted index make lexical retrieval more efficient?
-Why is Azure Cosmos DB 429 throttling a good query for BM25?
-What role does the smoothing constant k = 60 play in Reciprocal Rank Fusion?
+# Keyword-focused queries
+What happens when a search term appears repeatedly in a document, and how does document length affect its score?
+How can a search engine quickly find documents containing a specific technical term?
+A database request is being rejected with status code 429 because too many requests are being sent. What should I search for?
+In Reciprocal Rank Fusion, why is the constant set to 60 in the ranking formula?
 
 # Paraphrase-focused queries
-How can search find a passage about reducing response delays when the user asks how to make answers appear faster?
-How can a retrieval system find relevant information when the user describes an idea using different words from the source document?
-How are questions and document passages represented so that a search can find passages with similar meanings?
-Why might a semantically similar passage still fail to provide a factually relevant answer?
+How can I find advice about making a slow AI response arrive sooner?
+A user says the chatbot feels sluggish between submitting a prompt and seeing its first response. What technical issue should be investigated?
+How does a computer compare the meaning of a question with the meaning of stored information?
+Why can a result that sounds related to a question still contain evidence that does not answer it?
 
 # Hard queries
-Two retrievers return overlapping results with incomparable score scales. How should the system combine their rankings, remove duplicate chunks, and handle ties consistently?
-If two passages have nearly identical BM25 scores but different ranks, what information does RRF ignore, and how does weighted score fusion differ?
+Two search methods return overlapping results, but their scores use different scales. How can their result lists be merged without counting the same passage twice?
+If two results have similar relevance scores but appear at different positions, what does rank-based fusion lose compared with combining their scores?

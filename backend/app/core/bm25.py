@@ -16,15 +16,18 @@ from backend.app.core.store import ChunkStore
 def tokenize(text: str) -> list[str]:
     """Tokenize text while preserving complete identifiers and their parts."""
     normalized = text.casefold()
-    tokens = re.findall(r"[a-z0-9]+(?:_[a-z0-9]+)*", normalized)
+
+    # Preserve compound identifiers containing _, -, ., and /.
+    tokens = re.findall(r"[a-z0-9]+(?:[_./-][a-z0-9]+)*", normalized)
 
     expanded_tokens: list[str] = []
 
     for token in tokens:
         expanded_tokens.append(token)
 
-        if "_" in token:
-            expanded_tokens.extend(part for part in token.split("_") if part)
+        # Also index individual components for partial-term matching.
+        if any(separator in token for separator in "_./-"):
+            expanded_tokens.extend(part for part in re.split(r"[_./-]", token) if part)
 
     return expanded_tokens
 

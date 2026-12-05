@@ -53,6 +53,27 @@ def test_tokenize_preserves_identifiers_and_components():
     ]
 
 
+@pytest.mark.parametrize(
+    ("text", "expected"),
+    [
+        (
+            "all-MiniLM-L6-v2",
+            ["all-minilm-l6-v2", "all", "minilm", "l6", "v2"],
+        ),
+        (
+            "text_embedding-3.small",
+            ["text_embedding-3.small", "text", "embedding", "3", "small"],
+        ),
+        (
+            "api/v1.2",
+            ["api/v1.2", "api", "v1", "2"],
+        ),
+    ],
+)
+def test_tokenize_preserves_compound_identifiers_and_components(text, expected):
+    assert tokenize(text) == expected
+
+
 def test_tokenize_is_case_insensitive():
     assert tokenize("BM25 bm25 Bm25") == ["bm25", "bm25", "bm25"]
 

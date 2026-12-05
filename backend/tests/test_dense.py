@@ -1,3 +1,6 @@
+import subprocess
+import sys
+
 import numpy as np
 import pytest
 
@@ -181,3 +184,44 @@ def test_dense_rejects_invalid_query_and_k(tmp_path):
 
     with pytest.raises(ValueError):
         retriever.retrieve("BM25", k=0)
+
+
+def test_dense_supports_custom_retriever_name(tmp_path):
+    retriever = DenseRetriever(
+        make_store(),
+        encoder=FakeEncoder(),
+        cache_dir=tmp_path,
+        name="dense_minilm",
+    )
+
+    result = retriever.retrieve("BM25", k=1)
+
+    assert retriever.name == "dense_minilm"
+    assert result.hits[0].stage == "dense_minilm"
+    assert result.trace[0].stage == "dense_minilm"
+
+
+@pytest.mark.parametrize("name", ["", " ", "\t", None, 123])
+def test_dense_rejects_invalid_retriever_name(tmp_path, name):
+    with pytest.raises(ValueError, match="name must be a non-empty string"):
+        DenseRetriever(
+            make_store(),
+            encoder=FakeEncoder(),
+            cache_dir=tmp_path,
+            name=name,
+        )
+
+
+def test_importing_dense_does_not_load_sentence_transformers():
+    code = (
+        "import sys; "
+        "import backend.app.core.dense; "
+        "assert 'sentence_transformers' not in sys.modules"
+    )
+
+    subprocess.run(
+        [sys.executable, "-c", code],
+        check=True,
+        capture_output=True,
+        text=True,
+    )

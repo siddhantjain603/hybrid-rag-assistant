@@ -128,7 +128,7 @@ treated as implemented.
                                                   management
 
   Lexical retrieval       Custom BM25             Implemented lexical
-                          implementation          retrieval
+                                                  retrieval
 
   Embeddings              Sentence Transformers   Dense vector representations
 
@@ -415,8 +415,7 @@ The current implementation supports:
 
 -   Lowercase normalization.
 -   Tokenization that preserves technical identifiers.
--   Indexing of complete underscore-separated identifiers and their
-    components.
+-   Indexing of complete compound identifiers and their components.
 -   Top-k retrieval.
 -   BM25 scoring with configurable `k1` and `b`.
 -   Deterministic tie-breaking by chunk order.
@@ -647,39 +646,40 @@ not a formal relevance evaluation.
 -   160 child chunks.
 -   110 parent chunks.
 -   10 fixed retrieval queries.
+-   5 measured repetitions per query (50 samples per retriever).
 -   Top-3 results displayed for each retriever.
 -   Dense model: `sentence-transformers/all-MiniLM-L6-v2`.
 -   Dense embedding dimension: 384.
 -   Document embedding cache: hit.
 
-**Observed local measurements from one run:**
+**Observed local measurements:**
 
-  Measurement                        BM25                  Dense
-  ---------------------------- ---------- ----------------------
-  Index initialization           21.97 ms   13.13 ms (cache hit)
-  Median query latency (p50)      1.69 ms               58.65 ms
-  p95 query latency               1.89 ms               85.24 ms
-  Minimum query latency           1.10 ms               44.70 ms
-  Maximum query latency           1.92 ms               88.51 ms
+  Measurement                                 BM25      Dense
+  ------------------------------------- ---------- ----------
+  Index construction / initialization     36.53 ms   11.58 ms
+  Query latency (p50)                      0.78 ms   48.33 ms
+  Query latency (p95)                      1.67 ms   75.24 ms
+  Minimum query latency                    0.42 ms   34.37 ms
+  Maximum query latency                    3.51 ms   97.17 ms
 
-Dense model warm-up took approximately 2196.29 ms in that run. This is
-separate from steady-state query latency.
+Dense model warm-up took approximately 165970.54 ms. It is excluded from
+the 50 measured query samples and includes lazy model loading.
 
-Observations:
+**Retrieval observations:**
 
--   BM25 is effective when queries contain exact terminology, keywords,
-    or identifiers.
--   Dense retrieval can improve results when queries use semantic
-    paraphrases.
--   Semantic similarity does not guarantee factual relevance.
--   A cold first query can be slower because the embedding model is
-    loaded lazily.
--   Warm-up should be performed before measuring steady-state latency.
--   Cached document embeddings reduce subsequent initialization work.
+-   BM25 retrieved the specific Azure Cosmos DB 429 throttling example
+    for the query about a request rejected with status code 429.
+-   Dense retrieval returned more directly relevant material for several
+    conceptual queries, including latency optimization, grounded
+    generation, and weighted fusion.
+-   Query 6 uses an independent paraphrase. Dense retrieval returned latency optimization and streaming material, while BM25 returned a less relevant grounded-generation passage.
+-   These are qualitative top-1 observations, not formal relevance
+    scores. The query set has no gold relevance labels.
 
-These figures are local observations from one run, not universal
-performance guarantees. The fixed query set is too small to establish
-retrieval quality statistically.
+BM25 had substantially lower steady-state query latency in this run. The
+measured results are local observations, not universal performance
+guarantees. A formal quality comparison requires a labeled evaluation
+set and metrics such as Recall@5, MRR, and nDCG@5.
 
 ### Embedding Input-Length Validation
 
@@ -765,16 +765,16 @@ Planned position:
 
 ``` text
 User Query
-    |
-    v
+   |
+   v
 Semantic Cache
-    |
-    +------ Cache Hit ------> Cached Response
-    |
-    +------ Cache Miss -----> RAG Generation
-                                  |
-                                  v
-                             Store Response
+   |
+   +------ Cache Hit ------> Cached Response
+   |
+   +------ Cache Miss -----> RAG Generation
+                                 |
+                                 v
+                            Store Response
 ```
 
 The integration will reuse the existing P1 semantic-cache logic rather
@@ -933,8 +933,7 @@ The project is divided into seven milestones.
 
 ### Milestone 2 --- Retrievers and Shared Interface
 
-**Status: IMPLEMENTATION COMPLETE --- FINAL VALIDATION AND RELEASE
-PENDING**
+**Status: IMPLEMENTATION COMMITTED; PRE-M3 CORRECTIVE WORK PENDING**
 
 -   [x] Implement shared `Retriever`, `RetrievalHit`, `RetrievalResult`,
     and `TraceEvent` interfaces.
@@ -951,9 +950,11 @@ PENDING**
 -   [x] Implement real-model integration test.
 -   [x] Create retrieval smoke benchmark.
 -   [x] Document architecture and benchmark observations.
--   [ ] Complete final repository-wide validation.
--   [ ] Verify GitHub Actions CI for M2.
--   [ ] Commit and push M2.
+-   [ ] Complete pre-M3 corrective fixes.
+-   [ ] Run final repository-wide validation after corrective fixes.
+-   [x] Run the slow real-model test locally before release.
+-   [x] Push the initial M2 implementation commit.
+-   [x] Verify GitHub Actions CI for the initial M2 commit.
 
 **M2 acceptance criteria:**
 
@@ -1141,14 +1142,17 @@ in P2.
 
 **Current phase:** M2 --- Retrievers and Shared Interface.
 
-M1 is complete. The M2 implementation includes the shared retrieval
-interface, `ChunkStore`, BM25, dense MiniLM retrieval, embedding cache,
-automated tests, real-model integration test, and smoke benchmark.
+M1 is complete. The initial M2 implementation has been committed and
+pushed. GitHub Actions CI passed for that implementation.
 
-The remaining M2 work is final repository-wide validation, M2 CI
-verification, and commit/release.
+M2 includes the shared retrieval interface, `ChunkStore`, BM25, dense
+MiniLM retrieval, embedding cache, automated tests, real-model
+integration test, and smoke benchmark.
 
-The next milestone is M3 --- Hybrid Retrieval and Advanced Retrieval.
+Pre-M3 corrective fixes and the final local validation sequence remain
+pending. The slow real-model integration test has passed locally.
+Do not tag a release or begin M3 until the corrective fixes, final
+validation, and CI verification are complete.
 
 All performance claims and evaluation results will be reported only
 after measurement and verification.
