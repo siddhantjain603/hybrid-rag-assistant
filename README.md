@@ -60,13 +60,13 @@ layers are planned, not currently complete.
 -   Automated tests for storage, retrieval, and caching.
 -   Real MiniLM integration test.
 -   Retrieval smoke benchmark.
+-   M3 code: RRF, FlashRank reranking, HyDE with fallback, parent-child
+    context with a token budget, typed `RagConfig`, and eight retrieval
+    variants. Tested with fakes; verification with real models and the
+    Groq API is pending.
 
 ### Not yet implemented
 
--   Reciprocal Rank Fusion (RRF).
--   Cross-encoder reranking.
--   HyDE.
--   Parent-context expansion during retrieval.
 -   Formal gold-label retrieval evaluation.
 -   Answer generation and grounding checks.
 -   Gemini evaluation judge.
@@ -969,20 +969,27 @@ The project is divided into seven milestones.
 
 ### Milestone 3 --- Hybrid Retrieval and Advanced Retrieval
 
-**Status: NOT STARTED**
+**Status: CODE COMPLETE; REAL-MODEL VERIFICATION PENDING**
 
--   [ ] Implement Reciprocal Rank Fusion.
--   [ ] Implement FlashRank TinyBERT reranking.
--   [ ] Implement FlashRank MiniLM-L12 reranking.
--   [ ] Implement HyDE.
--   [ ] Implement HyDE failure fallback.
--   [ ] Implement parent-child context retrieval.
--   [ ] Implement parent deduplication.
--   [ ] Implement context token-budget control.
--   [ ] Implement typed `RagConfig`.
--   [ ] Implement common RAG orchestration.
--   [ ] Support all eight retrieval configurations.
--   [ ] Record stage-level latency.
+-   [x] Implement Reciprocal Rank Fusion.
+-   [x] Implement FlashRank TinyBERT reranking.
+-   [x] Implement FlashRank MiniLM-L12 reranking.
+-   [x] Implement HyDE.
+-   [x] Implement HyDE failure fallback.
+-   [x] Implement parent-child context retrieval.
+-   [x] Implement parent deduplication.
+-   [x] Implement context token-budget control.
+-   [x] Implement typed `RagConfig`.
+-   [x] Implement common RAG orchestration.
+-   [x] Support all eight retrieval configurations.
+-   [x] Record stage-level latency.
+
+Try all variants (downloads models on first run; HyDE needs
+`GROQ_API_KEY` in `.env`, otherwise it falls back to the question):
+
+``` powershell
+uv run python -m scripts.smoke_hybrid
+```
 
 **M3 acceptance criteria:**
 
