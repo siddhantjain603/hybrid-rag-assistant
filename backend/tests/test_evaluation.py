@@ -9,6 +9,7 @@ from backend.app.evaluation.datasets import custom_queries, load_scifact, read_g
 from backend.app.evaluation.metrics import bootstrap_ci, ndcg_at_k, recall_at_k, reciprocal_rank
 from backend.app.evaluation.runner import evaluate
 from backend.tests.test_pipeline import make_pipeline
+from scripts.evaluate import CachedGenerator
 
 ROOT = Path(__file__).resolve().parents[2]
 GOLD = ROOT / "data" / "eval" / "gold.jsonl"
@@ -77,3 +78,26 @@ def test_scifact_loader(tmp_path):
 
     assert store.get("7").text == "T\nbody"
     assert queries[0].covers("7", "") == {0}
+
+
+def test_hyde_cache_hit_keeps_the_original_latency(tmp_path):
+    class Inner:
+        model = "fake"
+        calls = 0
+
+        def generate(self, prompt):
+            self.calls += 1
+            return "passage"
+
+    inner = Inner()
+    path = tmp_path / "hyde.json"
+    CachedGenerator(inner, path).generate("q")
+    stored = json.loads(path.read_text(encoding="utf-8"))
+    next(iter(stored.values()))["ms"] = 1234.0
+    path.write_text(json.dumps(stored), encoding="utf-8")
+
+    replay = CachedGenerator(inner, path)
+
+    assert replay.generate("q") == "passage"
+    assert inner.calls == 1
+    assert replay.latency_correction_ms == pytest.approx(1234.0, abs=50)

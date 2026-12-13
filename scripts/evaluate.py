@@ -9,8 +9,10 @@ import argparse
 import csv
 import hashlib
 import json
+import random
 import time
 from pathlib import Path
+from time import perf_counter
 
 from dotenv import load_dotenv
 
@@ -35,27 +37,38 @@ class CachedGenerator:
     def __init__(self, inner: GroqGenerator, path: Path, pauses=(5, 20, 60)) -> None:
         self.inner, self.path, self.pauses = inner, path, pauses
         self.cache = json.loads(path.read_text(encoding="utf-8")) if path.exists() else {}
+        # Added to the measured latency: a cache hit costs what the original call did,
+        # and rate-limit pauses do not count.
+        self.latency_correction_ms = 0.0
 
     def generate(self, prompt: str) -> str:
         key = hashlib.sha256(f"{self.inner.model}\n{prompt}".encode()).hexdigest()
+        start = perf_counter()
+        self.latency_correction_ms = 0.0
+        entry = self.cache.get(key)
 
-        if key in self.cache:
-            return self.cache[key]
+        # Entries without a timing (older caches) are fetched again.
+        if isinstance(entry, dict):
+            self.latency_correction_ms = entry["ms"] - (perf_counter() - start) * 1000
+            return entry["text"]
 
-        for pause in self.pauses:
+        for pause in (*self.pauses, None):
+            attempt = perf_counter()
+
             try:
                 text = self.inner.generate(prompt)
                 break
             except Exception as error:
-                if type(error).__name__ != "RateLimitError":
+                if pause is None or type(error).__name__ != "RateLimitError":
                     raise
 
                 time.sleep(pause)
-        else:
-            text = self.inner.generate(prompt)
+
+        call_ms = (perf_counter() - attempt) * 1000
+        self.latency_correction_ms = call_ms - (perf_counter() - start) * 1000
 
         if text.strip():
-            self.cache[key] = text
+            self.cache[key] = {"text": text, "ms": round(call_ms, 1)}
             self.path.parent.mkdir(parents=True, exist_ok=True)
             self.path.write_text(json.dumps(self.cache), encoding="utf-8")
 
@@ -97,6 +110,12 @@ def main() -> None:
     parser.add_argument("--split", choices=["dev", "test"], default="dev")
     parser.add_argument("--variant", choices=list(VARIANTS), action="append")
     parser.add_argument("--limit", type=int, help="first N queries only, for a quick check")
+    parser.add_argument(
+        "--scifact-dev-sample",
+        type=int,
+        default=100,
+        help="seeded sample of the SciFact dev queries (test always runs in full)",
+    )
     args = parser.parse_args()
 
     load_dotenv(ROOT_DIR / ".env")
@@ -112,6 +131,10 @@ def main() -> None:
             queries = custom_queries(GOLD, args.split)
         else:
             store, queries = load_scifact(download_scifact(cache_dir), args.split)
+
+            if args.split == "dev":
+                size = min(args.scifact_dev_sample, len(queries))
+                queries = random.Random(42).sample(queries, size)
 
         queries = queries[: args.limit]
 

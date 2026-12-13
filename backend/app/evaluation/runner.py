@@ -49,10 +49,13 @@ def evaluate(pipeline: RetrievalPipeline, queries: list[Query], k: int = 5) -> d
 
             continue
 
-        totals.append((perf_counter() - start) * 1000)
+        elapsed = (perf_counter() - start) * 1000
+        correction = getattr(pipeline.generator, "latency_correction_ms", 0.0)
+        totals.append(elapsed + correction)
 
         for event in result.trace:
-            stages[event.stage].append(event.latency_ms)
+            extra = correction if event.stage == "hyde" else 0.0
+            stages[event.stage].append(event.latency_ms + extra)
 
             if event.detail.get("fallback"):
                 fallbacks += 1
