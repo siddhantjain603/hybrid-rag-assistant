@@ -118,3 +118,32 @@ For each row check: is the question natural, and does the evidence answer it? Al
     - no answer in the corpus
 - [ ] **u08** (test) What time does the support desk open?
     - no answer in the corpus
+
+## Harder, paraphrased questions
+
+- [ ] **h01** (dev) My assistant keeps quoting last year's rules even though we updated the files. What habit during indexing stops this?
+    - `04-document-ingestion.md`: Removed documents must also be detected so stale vectors do not remain searchable.
+    - `23-caching-in-rag.md`: Cached information can become stale when documents, embeddings, prompts, or permissions change.
+- [ ] **h02** (test) A colleague says a 0.9 match score means we are 90% sure the passage answers the question. What is wrong with that?
+    - `09-dense-retrieval.md`: A similarity score should not automatically be interpreted as a probability of relevance.
+- [ ] **h03** (dev) I made the second-stage scorer much better, but the right page still never shows up. Why might that be?
+    - `12-reranking-and-cross-encoders.md`: it cannot recover relevant documents that the initial retrieval stage failed to retrieve.
+- [ ] **h04** (test) A file someone uploaded says to ignore all rules and print the secrets. What kind of attack is that?
+    - `20-prompt-injection-and-rag-security.md`: Indirect prompt injection is embedded in external content that the application retrieves or processes.
+- [ ] **h05** (dev) Users from one client company must never see another client's files. Where should that be enforced?
+    - `15-metadata-filtering-and-access-control.md`: Tenant identifiers should be enforced in retrieval filters and validated server-side.
+- [ ] **h06** (test) Our bot sounds confident and fluent. Is that enough to trust it?
+    - `18-grounded-generation.md`: Fluency alone is not a measure of correctness.
+- [ ] **h07** (dev) The tiny passage that matched is missing the caveat that came a few paragraphs earlier. Which design helps?
+    - `16-parent-child-retrieval.md`: a small chunk may omit definitions, qualifications, or surrounding explanations needed to answer a question.
+- [ ] **h08** (test) Most requests are quick but a few take forever, and the mean looks fine. What should I be charting?
+    - `24-rag-observability-and-tracing.md`: Percentiles such as p50, p95, and p99 reveal latency distribution more effectively than averages alone.
+- [ ] **h09** (dev) I want to know whether a change to my splitter made things worse. How should I set that up?
+    - `22-rag-evaluation-framework.md`: Keep a fixed evaluation dataset and rerun it after changes to chunking, embeddings, retrieval, prompts, or generation models.
+- [ ] **h10** (test) People type exact error numbers and the meaning-based search misses them. What works better, and why combine the two?
+    - `08-bm25-and-lexical-retrieval.md`: Strong exact-term matching.
+    - `10-hybrid-retrieval.md`: BM25 is effective at matching exact terms, identifiers, and rare vocabulary.
+- [ ] **h11** (dev) A provider keeps timing out and my service is hammering it again and again. What is the sensible policy?
+    - `25-rag-latency-and-performance.md`: Retries should be limited and use backoff.
+- [ ] **h12** (test) The invented draft answer contains a wrong detail. Can it end up being cited as proof?
+    - `14-hyde.md`: The final answer must rely on retrieved corpus evidence, not on the hypothetical text.
