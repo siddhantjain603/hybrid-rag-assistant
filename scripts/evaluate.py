@@ -137,7 +137,7 @@ def main() -> None:
                 pipeline.reranker.score("warm up", ["warm up"])
 
             row = {"corpus": corpus, "split": args.split, **evaluate(pipeline, queries)}
-            row["gold_sha256"] = hashlib.sha256(GOLD.read_bytes()).hexdigest()[:12]
+            row["gold_sha256"] = hashlib.sha256(GOLD.read_bytes().replace(b"\r\n", b"\n")).hexdigest()[:12]
             rows.append(row)
             print(
                 f"  recall@5={row['recall@5']} mrr@5={row['mrr@5']} ndcg@5={row['ndcg@5']} "
