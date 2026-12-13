@@ -53,7 +53,10 @@ def evaluate(pipeline: RetrievalPipeline, queries: list[Query], k: int = 5) -> d
 
         for event in result.trace:
             stages[event.stage].append(event.latency_ms)
-            fallbacks += bool(event.detail.get("fallback"))
+
+            if event.detail.get("fallback"):
+                fallbacks += 1
+                print(f"  {query.query_id} HyDE fallback: {event.detail.get('reason')}")
 
         coverage = [query.covers(src, text) for src, text in ranked_units(pipeline, result)]
         scores["recall@5"].append(recall_at_k(coverage, query.gold_count, k))
