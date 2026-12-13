@@ -12,7 +12,8 @@ DEFAULT_GROQ_MODEL = "openai/gpt-oss-120b"
 
 HYDE_PROMPT = (
     "Write a short factual passage of about 60 words that could appear in technical "
-    "documentation and answers the question below. Return only the passage.\n\n"
+    "documentation about retrieval-augmented generation and LLM applications, and answers "
+    "the question below. Read abbreviations in that context. Return only the passage.\n\n"
     "Question: {question}"
 )
 

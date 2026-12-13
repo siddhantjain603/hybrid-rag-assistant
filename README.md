@@ -65,12 +65,16 @@ layers are planned, not currently complete.
     variants. Tested with fakes; verification with real models and the
     Groq API is pending.
 
+-   Basic answer generation with source citations and abstention.
+-   Streamlit app: cited answers and a Retrieval Lab.
+-   P1 semantic cache in front of generation.
+
 ### Not yet implemented
 
 -   Formal gold-label retrieval evaluation.
--   Answer generation and grounding checks.
+-   Grounding self-check.
 -   Gemini evaluation judge.
--   FastAPI endpoints and Streamlit interface.
+-   FastAPI endpoints.
 
 See [Development Roadmap](#development-roadmap) for milestone status.
 
