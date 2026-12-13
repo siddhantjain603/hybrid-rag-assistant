@@ -104,6 +104,13 @@ def save_chart(rows: list[dict], path: Path) -> None:
     figure.savefig(path, dpi=130)
 
 
+def save_csv(rows: list[dict], path: Path) -> None:
+    with path.open("w", newline="", encoding="utf-8") as handle:
+        writer = csv.DictWriter(handle, fieldnames=list(rows[0]))
+        writer.writeheader()
+        writer.writerows(rows)
+
+
 def main() -> None:
     parser = argparse.ArgumentParser(description="Run the retrieval ablation.")
     parser.add_argument("--corpus", choices=["custom", "scifact", "all"], default="all")
@@ -124,7 +131,9 @@ def main() -> None:
     results.mkdir(exist_ok=True)
     corpora = ["custom", "scifact"] if args.corpus == "all" else [args.corpus]
     rows = []
+    loaded = {}
 
+    # Load every corpus first, so a failed download stops the run before any work.
     for corpus in corpora:
         if corpus == "custom":
             store = build_store(ROOT_DIR / "data" / "docs")
@@ -136,8 +145,13 @@ def main() -> None:
                 size = min(args.scifact_dev_sample, len(queries))
                 queries = random.Random(42).sample(queries, size)
 
-        queries = queries[: args.limit]
+        loaded[corpus] = (store, queries[: args.limit])
 
+    # A partial run must not overwrite the full report.
+    partial = args.limit or args.variant or args.corpus != "all"
+    stem = f"ablation_{args.split}" + ("_partial" if partial else "")
+
+    for corpus, (store, queries) in loaded.items():
         for name in args.variant or VARIANTS:
             config = VARIANTS[name]
             generator = None
@@ -167,15 +181,8 @@ def main() -> None:
                 f"  recall@5={row['recall@5']} mrr@5={row['mrr@5']} ndcg@5={row['ndcg@5']} "
                 f"p50={row['p50_ms']}ms failed={row['failed']}"
             )
-
-    # A partial run must not overwrite the full report.
-    partial = args.limit or args.variant or args.corpus != "all"
-    stem = f"ablation_{args.split}" + ("_partial" if partial else "")
-
-    with (results / f"{stem}.csv").open("w", newline="", encoding="utf-8") as handle:
-        writer = csv.DictWriter(handle, fieldnames=list(rows[0]))
-        writer.writeheader()
-        writer.writerows(rows)
+            # Saved after every variant, so a later crash keeps the finished ones.
+            save_csv(rows, results / f"{stem}.csv")
 
     save_chart(rows, results / f"{stem}.png")
     print(f"Wrote results/{stem}.csv and results/{stem}.png")

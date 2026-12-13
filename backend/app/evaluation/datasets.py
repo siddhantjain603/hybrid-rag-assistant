@@ -3,11 +3,14 @@
 import csv
 import io
 import json
+import ssl
 import zipfile
 from collections.abc import Callable
 from dataclasses import dataclass
 from pathlib import Path
 from urllib.request import urlopen
+
+import truststore
 
 from backend.app.core.parent_child import ChildChunk, ParentChunk
 from backend.app.core.store import ChunkStore
@@ -61,7 +64,11 @@ def download_scifact(cache_dir: str | Path) -> Path:
     if not (target / "corpus.jsonl").exists():
         cache_dir.mkdir(parents=True, exist_ok=True)
 
-        with urlopen(SCIFACT_URL, timeout=120) as response:
+        # Verify with the operating system's certificate store. On Windows this also
+        # fetches intermediate certificates the server does not send.
+        context = truststore.SSLContext(ssl.PROTOCOL_TLS_CLIENT)
+
+        with urlopen(SCIFACT_URL, timeout=120, context=context) as response:
             archive = zipfile.ZipFile(io.BytesIO(response.read()))
 
         archive.extractall(cache_dir)
