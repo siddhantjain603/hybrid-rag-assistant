@@ -12,7 +12,13 @@ from backend.app.core.hyde import GroqGenerator  # noqa: E402
 from backend.app.core.semantic_cache import SemanticCache  # noqa: E402
 from backend.app.schemas.config import VARIANTS  # noqa: E402
 from backend.app.services.generation import answer_question  # noqa: E402
-from frontend.utils.loader import get_encoder, get_pipeline, load_secrets  # noqa: E402
+from frontend.utils import theme  # noqa: E402
+from frontend.utils.loader import (  # noqa: E402
+    get_encoder,
+    get_pipeline,
+    get_store,
+    load_secrets,
+)
 
 # Protects the free Groq quota on the public app.
 MAX_QUESTIONS = 20
@@ -20,17 +26,33 @@ MAX_QUESTIONS = 20
 st.set_page_config(page_title="Hybrid RAG Assistant", page_icon="🔎")
 load_secrets()
 
-st.title("Hybrid RAG Assistant")
-st.write(
-    "Ask about RAG: chunking, BM25, embeddings, fusion, reranking, evaluation. "
-    "Answers come only from this project's documents, with sources."
-)
+theme.apply_theme()
+theme.sidebar_brand_and_nav("ask")
 
 names = list(VARIANTS)
+store = get_store()
+
+theme.sidebar_section("Controls")
 
 with st.sidebar:
     variant = st.selectbox("Retrieval strategy", names, index=names.index("hybrid-tinybert"))
     use_cache = st.toggle("Semantic cache", value=True)
+
+theme.sidebar_status(len(store.chunks))
+theme.topbar(f"strategy: {variant}")
+theme.hero(
+    "Grounded answers",
+    "Ask the docs.",
+    "See the sources.",
+    "Ask about chunking, BM25, embeddings, fusion, reranking or evaluation. "
+    "Answers come only from this project's documents.",
+    [
+        ("Strategies", str(len(VARIANTS)), "variants"),
+        ("Corpus", str(len(store.chunks)), "chunks"),
+        ("Fusion", "RRF", "k=60"),
+        ("Cache", "0.25", "cosine"),
+    ],
+)
 
 if not os.getenv("GROQ_API_KEY"):
     st.warning("GROQ_API_KEY is not set, so answers are off. Retrieval Lab still works.")
@@ -39,6 +61,8 @@ if not os.getenv("GROQ_API_KEY"):
 # One cache per variant and per visitor.
 caches = st.session_state.setdefault("caches", {})
 used = st.session_state.setdefault("questions_asked", 0)
+
+theme.section("01", "Ask a question")
 
 with st.form("ask"):
     question = st.text_input(
@@ -64,25 +88,32 @@ if submitted and question.strip():
     if not answer.cached:
         st.session_state.questions_asked += 1
 
+    theme.section("02", "Answer", "from cache" if answer.cached else "from Groq")
+    theme.pipeline_trace(answer.trace)
+
     if answer.failed:
         st.error(answer.text)
     else:
-        if answer.cached:
-            st.success("Served from the semantic cache, no LLM call.")
+        with st.container(key="answer-cached" if answer.cached else "answer"):
+            if answer.cached:
+                st.caption("Served from the semantic cache, no LLM call.")
 
-        st.markdown(answer.text)
+            st.markdown(answer.text)
 
     if answer.citations:
-        st.subheader("Sources")
+        theme.section("03", "Sources", f"{len(answer.citations)} cited")
 
         for number, passage in answer.citations.items():
             with st.expander(f"Source {number}: {passage.source}"):
                 st.text(passage.text)
+else:
+    theme.section("02", "How it works")
+    theme.steps(
+        [
+            ("STEP 1", "Retrieve", "BM25 matches exact terms while embeddings match meaning."),
+            ("STEP 2", "Fuse and rerank", "RRF merges both lists and a cross-encoder reorders."),
+            ("STEP 3", "Answer", "Groq writes a cited answer, or says it is not in the documents."),
+        ]
+    )
 
-    with st.expander("Stage latency"):
-        st.table(
-            [
-                {"stage": e.stage, "status": e.status, "ms": round(e.latency_ms, 1)}
-                for e in answer.trace
-            ]
-        )
+theme.footer()

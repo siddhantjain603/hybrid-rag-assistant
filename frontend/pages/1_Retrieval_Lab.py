@@ -9,13 +9,22 @@ sys.path.insert(0, str(Path(__file__).resolve().parents[2]))
 import streamlit as st  # noqa: E402
 
 from backend.app.schemas.config import VARIANTS  # noqa: E402
+from frontend.utils import theme  # noqa: E402
 from frontend.utils.loader import get_pipeline, get_store, load_secrets  # noqa: E402
 
 st.set_page_config(page_title="Retrieval Lab", page_icon="🧪", layout="wide")
 load_secrets()
 
-st.title("Retrieval Lab")
-st.write("Run one question through two strategies and compare ranking and latency.")
+theme.apply_theme()
+theme.sidebar_brand_and_nav("lab")
+theme.sidebar_status(len(get_store().chunks))
+theme.topbar("retrieval only")
+theme.hero(
+    "Retrieval Lab",
+    "Two strategies,",
+    "one question.",
+    "Compare how each one ranks the documents and how long every stage takes.",
+)
 
 names = list(VARIANTS)
 
@@ -31,9 +40,9 @@ with st.form("lab"):
 if submitted and question.strip():
     store = get_store()
 
-    for column, name in zip(st.columns(2), (first, second)):
+    for column_number, (column, name) in enumerate(zip(st.columns(2), (first, second))):
         with column:
-            st.subheader(name)
+            theme.section("A" if column_number == 0 else "B", name)
 
             if VARIANTS[name].use_hyde and not os.getenv("GROQ_API_KEY"):
                 st.warning("HyDE needs GROQ_API_KEY.")
@@ -44,10 +53,12 @@ if submitted and question.strip():
             with st.spinner("Retrieving..."):
                 result = pipeline.retrieve(question)
 
+            theme.pipeline_trace(result.trace)
+
             for hit in result.hits:
                 chunk = store.get(hit.chunk_id)
 
                 with st.expander(f"{hit.rank}. {chunk.source} ({hit.score:.4f})"):
                     st.text(chunk.contextual_text)
 
-            st.caption(" · ".join(f"{e.stage} {e.latency_ms:.0f} ms" for e in result.trace))
+theme.footer()
