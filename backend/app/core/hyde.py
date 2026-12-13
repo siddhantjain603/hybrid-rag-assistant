@@ -47,7 +47,9 @@ class GroqGenerator:
         return response.choices[0].message.content or ""
 
 
-def hypothetical_passage(question: str, generator: TextGenerator) -> tuple[str, TraceEvent]:
+def hypothetical_passage(
+    question: str, generator: TextGenerator, prompt: str = HYDE_PROMPT
+) -> tuple[str, TraceEvent]:
     """Return the text to embed, plus a trace event.
 
     On any failure or empty reply, the original question is returned.
@@ -56,7 +58,7 @@ def hypothetical_passage(question: str, generator: TextGenerator) -> tuple[str, 
     start = perf_counter()
 
     try:
-        passage = generator.generate(HYDE_PROMPT.format(question=question)).strip()
+        passage = generator.generate(prompt.format(question=question)).strip()
         reason = "" if passage else "empty response"
     except Exception as error:  # any provider failure must not break retrieval
         passage = ""

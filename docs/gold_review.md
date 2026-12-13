@@ -1,0 +1,120 @@
+# Gold set review
+
+**Status: DRAFT by Claude, not yet reviewed by a human.**
+
+For each row check: is the question natural, and does the evidence answer it? Also add any other document that answers it (01 and 02 repeat many topics). Edit `data/eval/gold.jsonl`, then change this status.
+
+- [ ] **q01** (dev) What are the three stages of a basic RAG pipeline?
+    - `03-rag-fundamentals.md`: Indexing: documents are loaded, cleaned, split into chunks, embedded, and stored.
+- [ ] **q02** (test) When would I pick retrieval over fine-tuning a model?
+    - `03-rag-fundamentals.md`: RAG is useful when the model needs access to external facts, documents, or frequently changing information.
+- [ ] **q03** (dev) Why is a scanned PDF a problem for indexing?
+    - `04-document-ingestion.md`: Scanned PDFs require OCR before their text can be indexed.
+- [ ] **q04** (test) How should a stable document identifier be generated?
+    - `04-document-ingestion.md`: A hash of a normalized relative file path can provide a deterministic identifier.
+- [ ] **q05** (dev) How can ingestion avoid reprocessing the whole corpus after a small edit?
+    - `04-document-ingestion.md`: An incremental pipeline can compare content hashes and process only new or modified documents.
+- [ ] **q06** (test) Why repeat some text between neighbouring chunks?
+    - `05-text-chunking.md`: Overlap reduces the chance that information near a boundary becomes unavailable as a complete passage.
+- [ ] **q07** (dev) What target sizes does the parent-child chunking example use?
+    - `05-text-chunking.md`: Parent target: 600 tokens.
+- [ ] **q08** (test) Why are tokens not the same as words?
+    - `06-tokenization-and-context-windows.md`: A short technical term may be represented by several subword tokens, while common words may use a single token.
+- [ ] **q09** (dev) How do I compute the input budget of a context window?
+    - `06-tokenization-and-context-windows.md`: Available input tokens = Context window - Reserved output tokens.
+- [ ] **q10** (test) How can exact source text be preserved when cutting on token boundaries?
+    - `06-tokenization-and-context-windows.md`: character offsets from tokenizer output can be used to extract text from the original document.
+- [ ] **q11** (dev) What does cosine similarity measure?
+    - `07-embeddings-and-vector-search.md`: Measures the cosine of the angle between two vectors.
+- [ ] **q12** (test) What happens to stored vectors if I switch the embedding model?
+    - `07-embeddings-and-vector-search.md`: Changing embedding models generally requires re-embedding the corpus.
+- [ ] **q13** (dev) What do approximate nearest-neighbor methods give up?
+    - `07-embeddings-and-vector-search.md`: Approximate nearest-neighbor methods trade some search accuracy for lower latency and resource usage.
+- [ ] **q14** (test) What does the b parameter do in BM25?
+    - `08-bm25-and-lexical-retrieval.md`: The parameter b controls document-length normalization.
+- [ ] **q15** (dev) What does k1 control?
+    - `08-bm25-and-lexical-retrieval.md`: The parameter k1 controls term-frequency saturation.
+- [ ] **q16** (test) How does a search engine avoid scanning every document per query?
+    - `08-bm25-and-lexical-retrieval.md`: An inverted index maps each term to the documents or passages containing it.
+- [ ] **q17** (dev) Do some embedding models need different instructions for queries and passages?
+    - `09-dense-retrieval.md`: Some embedding models use separate query and document encoding instructions.
+- [ ] **q18** (test) Can a similarity score be read as the probability that a passage is relevant?
+    - `09-dense-retrieval.md`: A similarity score should not automatically be interpreted as a probability of relevance.
+- [ ] **q19** (dev) Why not just add BM25 and vector scores together?
+    - `10-hybrid-retrieval.md`: Adding raw scores directly can cause one retriever to dominate simply because its score values are numerically larger.
+- [ ] **q20** (test) What does alpha do in weighted score fusion?
+    - `10-hybrid-retrieval.md`: The value of alpha controls the relative influence of each retriever.
+- [ ] **q21** (dev) What is the formula for reciprocal rank fusion?
+    - `11-reciprocal-rank-fusion.md`: RRF_score(d) = sum over result lists of 1 / (k + rank(d)).
+    - `10-hybrid-retrieval.md`: RRF(d) = sum over retrievers of 1 / (k + rank(d)).
+- [ ] **q22** (test) What value of k is commonly used in RRF?
+    - `11-reciprocal-rank-fusion.md`: A common implementation uses k = 60, although the value is configurable.
+- [ ] **q23** (dev) What information does RRF throw away?
+    - `11-reciprocal-rank-fusion.md`: RRF ignores the magnitude of score differences within each retriever.
+- [ ] **q24** (test) How is a cross-encoder different from a bi-encoder?
+    - `12-reranking-and-cross-encoders.md`: A cross-encoder receives the query and candidate passage together.
+- [ ] **q25** (dev) Can reranking bring back a relevant document that the first stage missed?
+    - `12-reranking-and-cross-encoders.md`: it cannot recover relevant documents that the initial retrieval stage failed to retrieve.
+- [ ] **q26** (test) What is the risk of rewriting a user's question?
+    - `13-query-transformation.md`: Rewriting may change the user's intent.
+- [ ] **q27** (dev) How should a complex comparison question be broken up before retrieval?
+    - `13-query-transformation.md`: A complex question is divided into smaller subquestions.
+- [ ] **q28** (test) Is the passage HyDE generates treated as evidence?
+    - `14-hyde.md`: The hypothetical passage is not a source document.
+- [ ] **q29** (dev) Why can a short question fail to match a detailed document?
+    - `14-hyde.md`: A short user question and a detailed relevant document may use very different language.
+- [ ] **q30** (test) What is the drawback of filtering after the vector search?
+    - `15-metadata-filtering-and-access-control.md`: Post-filtering can result in fewer than the requested number of usable candidates.
+- [ ] **q31** (dev) Is telling the model not to reveal restricted files enough to protect them?
+    - `15-metadata-filtering-and-access-control.md`: An LLM prompt is not an access-control mechanism.
+    - `20-prompt-injection-and-rag-security.md`: The LLM must not decide whether a user is authorized to access a document.
+- [ ] **q32** (test) What if two retrieved children share one parent?
+    - `16-parent-child-retrieval.md`: the system should avoid repeatedly adding identical parent text to the prompt.
+- [ ] **q33** (dev) How is MRR calculated?
+    - `17-retrieval-evaluation-metrics.md`: For one query, reciprocal rank is 1 divided by the rank of the first relevant result.
+- [ ] **q34** (test) What does Hit Rate at K tell you?
+    - `17-retrieval-evaluation-metrics.md`: Hit Rate@K measures the proportion of queries for which at least one relevant result appears in the top K.
+- [ ] **q35** (dev) What should the model do when the sources do not answer the question?
+    - `18-grounded-generation.md`: If the evidence does not answer the question, the system should say so rather than inventing a response.
+- [ ] **q36** (test) Does schema validation prove that an answer is true?
+    - `19-rag-prompt-engineering.md`: Schema validation checks structure, not factual correctness.
+- [ ] **q37** (dev) What is indirect prompt injection?
+    - `20-prompt-injection-and-rag-security.md`: Indirect prompt injection is embedded in external content that the application retrieves or processes.
+- [ ] **q38** (test) How does window memory limit context growth?
+    - `21-conversation-memory-in-rag.md`: Keeps only the most recent number of conversation turns.
+- [ ] **q39** (dev) How can a follow-up like 'what are its limitations' be made searchable?
+    - `21-conversation-memory-in-rag.md`: A common RAG approach converts a follow-up question into a standalone query using conversation history.
+- [ ] **q40** (test) What does faithfulness measure?
+    - `22-rag-evaluation-framework.md`: **Faithfulness:** whether answer claims are supported by the retrieved context.
+- [ ] **q41** (dev) What weaknesses do LLM judges have?
+    - `22-rag-evaluation-framework.md`: Judges can be inconsistent or biased by answer length, wording, or model preferences.
+- [ ] **q42** (test) What should an embedding cache key include?
+    - `23-caching-in-rag.md`: an embedding cache key may include:
+- [ ] **q43** (dev) Why is caching generated answers risky across users?
+    - `23-caching-in-rag.md`: two users may have different permissions or conversation contexts.
+- [ ] **q44** (test) Why report p95 latency instead of only the average?
+    - `24-rag-observability-and-tracing.md`: Percentiles such as p50, p95, and p99 reveal latency distribution more effectively than averages alone.
+- [ ] **q45** (dev) Which retrieval steps can run at the same time?
+    - `25-rag-latency-and-performance.md`: BM25 search and dense retrieval can run concurrently before their results are fused.
+- [ ] **q46** (test) Does streaming make generation finish sooner?
+    - `25-rag-latency-and-performance.md`: does not necessarily reduce total generation time.
+- [ ] **q47** (dev) Which endpoint reports that the application is alive?
+    - `26-api-design-for-rag.md`: Reports whether the application process is healthy.
+- [ ] **q48** (test) Where should API keys never be stored?
+    - `27-rag-deployment-and-operations.md`: Secrets should not be committed to source control.
+- [ ] **u01** (dev) Who won the 2022 football World Cup?
+    - no answer in the corpus
+- [ ] **u02** (test) What is the capital of Australia?
+    - no answer in the corpus
+- [ ] **u03** (dev) How much does a Pinecone enterprise plan cost?
+    - no answer in the corpus
+- [ ] **u04** (test) Which GPU was used to train GPT-4?
+    - no answer in the corpus
+- [ ] **u05** (dev) How do I configure Kubernetes autoscaling?
+    - no answer in the corpus
+- [ ] **u06** (test) What is the company's parental leave duration?
+    - no answer in the corpus
+- [ ] **u07** (dev) How does LoRA update model weights?
+    - no answer in the corpus
+- [ ] **u08** (test) What time does the support desk open?
+    - no answer in the corpus

@@ -1007,22 +1007,31 @@ uv run python -m scripts.smoke_hybrid
 
 ### Milestone 4 --- Evaluation Harness and Ablation
 
-**Status: NOT STARTED**
+**Status: HARNESS READY; GOLD REVIEW AND REAL RUNS PENDING**
 
 -   [ ] Create 40--60 manually labelled evaluation questions.
 -   [ ] Define gold evidence spans and answers.
--   [ ] Divide the dataset into development and test sets.
+-   [x] Divide the dataset into development and test sets.
 -   [ ] Freeze the test dataset after labelling.
--   [ ] Implement the SciFact download and caching script.
--   [ ] Implement Recall@k.
--   [ ] Implement MRR.
--   [ ] Implement nDCG@k.
--   [ ] Implement seeded bootstrap confidence intervals.
--   [ ] Implement per-query latency measurement.
+-   [x] Implement the SciFact download and caching script.
+-   [x] Implement Recall@k.
+-   [x] Implement MRR.
+-   [x] Implement nDCG@k.
+-   [x] Implement seeded bootstrap confidence intervals.
+-   [x] Implement per-query latency measurement.
 -   [ ] Evaluate all eight retrieval variants.
 -   [ ] Generate `results/ablation.csv`.
 -   [ ] Generate `results/ablation.png`.
 -   [ ] Document tuning attempts and final findings.
+
+The gold set (`data/eval/gold.jsonl`) is a draft until it has been reviewed
+using `docs/gold_review.md`. It defines evidence spans, not reference answers.
+
+``` powershell
+uv run python -m scripts.evaluate --corpus custom   # dev split
+uv run python -m scripts.evaluate                   # dev, custom and SciFact
+uv run python -m scripts.evaluate --split test      # once, after freezing
+```
 
 **M4 acceptance criteria:**
 

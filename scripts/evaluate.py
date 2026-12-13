@@ -1,0 +1,161 @@
+"""Evaluate all retrieval variants and write results/ablation_<split>.csv and .png.
+
+uv run python -m scripts.evaluate                      # dev split, both corpora
+uv run python -m scripts.evaluate --corpus custom      # quicker
+uv run python -m scripts.evaluate --split test         # final run only
+"""
+
+import argparse
+import csv
+import hashlib
+import json
+import time
+from pathlib import Path
+
+from dotenv import load_dotenv
+
+from backend.app.core.hyde import GroqGenerator
+from backend.app.core.store import build_store
+from backend.app.evaluation.datasets import custom_queries, download_scifact, load_scifact
+from backend.app.evaluation.runner import METRICS, evaluate
+from backend.app.schemas.config import VARIANTS
+from backend.app.services.pipeline import build_pipeline
+
+ROOT_DIR = Path(__file__).resolve().parents[1]
+GOLD = ROOT_DIR / "data" / "eval" / "gold.jsonl"
+SCIENCE_HYDE_PROMPT = (
+    "Write a short passage of about 60 words from a scientific paper abstract that "
+    "addresses this claim. Return only the passage.\n\nClaim: {question}"
+)
+
+
+class CachedGenerator:
+    """Disk-cached HyDE passages with backoff, so reruns do not spend quota."""
+
+    def __init__(self, inner: GroqGenerator, path: Path, pauses=(5, 20, 60)) -> None:
+        self.inner, self.path, self.pauses = inner, path, pauses
+        self.cache = json.loads(path.read_text(encoding="utf-8")) if path.exists() else {}
+
+    def generate(self, prompt: str) -> str:
+        key = hashlib.sha256(f"{self.inner.model}\n{prompt}".encode()).hexdigest()
+
+        if key in self.cache:
+            return self.cache[key]
+
+        for pause in self.pauses:
+            try:
+                text = self.inner.generate(prompt)
+                break
+            except Exception as error:
+                if type(error).__name__ != "RateLimitError":
+                    raise
+
+                time.sleep(pause)
+        else:
+            text = self.inner.generate(prompt)
+
+        if text.strip():
+            self.cache[key] = text
+            self.path.parent.mkdir(parents=True, exist_ok=True)
+            self.path.write_text(json.dumps(self.cache), encoding="utf-8")
+
+        return text
+
+
+def save_chart(rows: list[dict], path: Path) -> None:
+    import matplotlib
+
+    matplotlib.use("Agg")
+    import matplotlib.pyplot as plt
+
+    corpora = list(dict.fromkeys(row["corpus"] for row in rows))
+    figure, axes = plt.subplots(
+        len(corpora), len(METRICS), figsize=(15, 4.5 * len(corpora)), squeeze=False, sharey=True
+    )
+
+    for line, corpus in zip(axes, corpora, strict=True):
+        subset = [row for row in rows if row["corpus"] == corpus]
+
+        for axis, metric in zip(line, METRICS, strict=True):
+            values = [row[metric] for row in subset]
+            errors = [
+                [max(row[metric] - row[f"{metric}_low"], 0) for row in subset],
+                [max(row[f"{metric}_high"] - row[metric], 0) for row in subset],
+            ]
+            axis.barh([row["variant"] for row in subset], values, xerr=errors, color="#4C72B0")
+            axis.set_title(f"{corpus}: {metric} (95% CI)")
+            axis.set_xlim(0, 1)
+
+    axes[0][0].invert_yaxis()
+    figure.tight_layout()
+    figure.savefig(path, dpi=130)
+
+
+def main() -> None:
+    parser = argparse.ArgumentParser(description="Run the retrieval ablation.")
+    parser.add_argument("--corpus", choices=["custom", "scifact", "all"], default="all")
+    parser.add_argument("--split", choices=["dev", "test"], default="dev")
+    parser.add_argument("--variant", choices=list(VARIANTS), action="append")
+    parser.add_argument("--limit", type=int, help="first N queries only, for a quick check")
+    args = parser.parse_args()
+
+    load_dotenv(ROOT_DIR / ".env")
+    cache_dir = ROOT_DIR / ".cache"
+    results = ROOT_DIR / "results"
+    results.mkdir(exist_ok=True)
+    corpora = ["custom", "scifact"] if args.corpus == "all" else [args.corpus]
+    rows = []
+
+    for corpus in corpora:
+        if corpus == "custom":
+            store = build_store(ROOT_DIR / "data" / "docs")
+            queries = custom_queries(GOLD, args.split)
+        else:
+            store, queries = load_scifact(download_scifact(cache_dir), args.split)
+
+        queries = queries[: args.limit]
+
+        for name in args.variant or VARIANTS:
+            config = VARIANTS[name]
+            generator = None
+
+            if config.use_hyde:
+                generator = CachedGenerator(GroqGenerator(), cache_dir / "hyde.json")
+
+            print(f"[{corpus}] {name}: {len(queries)} queries")
+            pipeline = build_pipeline(store, config, cache_dir=cache_dir, generator=generator)
+
+            if corpus == "scifact":
+                pipeline.hyde_prompt = SCIENCE_HYDE_PROMPT
+
+            # Load models outside the timed loop. No LLM call for the warm-up.
+            for part in (pipeline.dense, pipeline.bm25):
+                if part is not None:
+                    part.retrieve("warm up", 1)
+
+            if pipeline.reranker is not None:
+                pipeline.reranker.score("warm up", ["warm up"])
+
+            row = {"corpus": corpus, "split": args.split, **evaluate(pipeline, queries)}
+            row["gold_sha256"] = hashlib.sha256(GOLD.read_bytes()).hexdigest()[:12]
+            rows.append(row)
+            print(
+                f"  recall@5={row['recall@5']} mrr@5={row['mrr@5']} ndcg@5={row['ndcg@5']} "
+                f"p50={row['p50_ms']}ms failed={row['failed']}"
+            )
+
+    # A partial run must not overwrite the full report.
+    partial = args.limit or args.variant or args.corpus != "all"
+    stem = f"ablation_{args.split}" + ("_partial" if partial else "")
+
+    with (results / f"{stem}.csv").open("w", newline="", encoding="utf-8") as handle:
+        writer = csv.DictWriter(handle, fieldnames=list(rows[0]))
+        writer.writeheader()
+        writer.writerows(rows)
+
+    save_chart(rows, results / f"{stem}.png")
+    print(f"Wrote results/{stem}.csv and results/{stem}.png")
+
+
+if __name__ == "__main__":
+    main()

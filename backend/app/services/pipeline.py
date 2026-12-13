@@ -8,7 +8,12 @@ from backend.app.core.bm25 import BM25Retriever
 from backend.app.core.context import ContextPassage, build_context
 from backend.app.core.dense import DenseRetriever
 from backend.app.core.fusion import reciprocal_rank_fusion
-from backend.app.core.hyde import GroqGenerator, TextGenerator, hypothetical_passage
+from backend.app.core.hyde import (
+    HYDE_PROMPT,
+    GroqGenerator,
+    TextGenerator,
+    hypothetical_passage,
+)
 from backend.app.core.interfaces import (
     RetrievalHit,
     RetrievalResult,
@@ -56,6 +61,7 @@ class RetrievalPipeline:
         self.dense = dense
         self.reranker = reranker
         self.generator = generator
+        self.hyde_prompt = HYDE_PROMPT
 
     def retrieve(self, query: str, k: int | None = None) -> PipelineResult:
         query = validate_query(query)
@@ -66,7 +72,7 @@ class RetrievalPipeline:
         dense_query = query
 
         if config.use_hyde:
-            dense_query, event = hypothetical_passage(query, self.generator)
+            dense_query, event = hypothetical_passage(query, self.generator, self.hyde_prompt)
             trace.append(event)
 
         # Fusion and reranking need a wider candidate pool than the final answer.
