@@ -1,62 +1,19 @@
-[custom] bm25: 30 queries
-  recall@5=0.75 mrr@5=0.6778 ndcg@5=0.6852 p50=0.3ms failed=0
-[custom] dense-minilm: 30 queries
-  recall@5=0.75 mrr@5=0.5833 ndcg@5=0.608 p50=11.4ms failed=0
-[custom] dense-bge: 30 queries
-  recall@5=0.8333 mrr@5=0.6067 ndcg@5=0.647 p50=20.6ms failed=0
-[custom] hybrid-rrf: 30 queries
-  recall@5=0.9167 mrr@5=0.7528 ndcg@5=0.7877 p50=11.7ms failed=0
-[custom] hybrid-tinybert: 30 queries
-  recall@5=0.9167 mrr@5=0.7633 ndcg@5=0.7941 p50=96.7ms failed=0
-[custom] hybrid-minilm-l12: 30 queries
-  recall@5=0.9167 mrr@5=0.7917 ndcg@5=0.8119 p50=994.2ms failed=0
-[custom] hybrid-parent-child: 30 queries
-  recall@5=0.9333 mrr@5=0.8083 ndcg@5=0.8344 p50=1002.6ms failed=0
+[custom] bm25: already done
+[custom] dense-minilm: already done
+[custom] dense-bge: already done
+[custom] hybrid-rrf: already done
+[custom] hybrid-tinybert: already done
+[custom] hybrid-minilm-l12: already done
+[custom] hybrid-parent-child: already done
 [custom] hybrid-hyde: 30 queries
-  q11 HyDE fallback: empty response
-  q21 HyDE fallback: empty response
-  q33 HyDE fallback: empty response
-  h03 HyDE fallback: empty response
-  recall@5=0.85 mrr@5=0.6694 ndcg@5=0.7135 p50=1681.3ms failed=0
-[scifact] bm25: 100 queries
-  recall@5=0.7345 mrr@5=0.6573 ndcg@5=0.6662 p50=15.2ms failed=0
-[scifact] dense-minilm: 100 queries
-  recall@5=0.7765 mrr@5=0.6702 ndcg@5=0.6946 p50=35.3ms failed=0
-[scifact] dense-bge: 100 queries
-  recall@5=0.836 mrr@5=0.7973 ndcg@5=0.7949 p50=62.9ms failed=0
-[scifact] hybrid-rrf: 100 queries
-  recall@5=0.7735 mrr@5=0.694 ndcg@5=0.7076 p50=54.9ms failed=0
-[scifact] hybrid-tinybert: 100 queries
-  recall@5=0.7965 mrr@5=0.7087 ndcg@5=0.7228 p50=213.5ms failed=0
-[scifact] hybrid-minilm-l12: 100 queries
-  recall@5=0.8315 mrr@5=0.6963 ndcg@5=0.7237 p50=2739.6ms failed=0
-[scifact] hybrid-parent-child: 100 queries
-  recall@5=0.8315 mrr@5=0.6963 ndcg@5=0.7237 p50=2737.6ms failed=0
+  recall@5=0.8333 mrr@5=0.6889 ndcg@5=0.7227 p50=515.3ms failed=0
+[scifact] bm25: already done
+[scifact] dense-minilm: already done
+[scifact] dense-bge: already done
+[scifact] hybrid-rrf: already done
+[scifact] hybrid-tinybert: already done
+[scifact] hybrid-minilm-l12: already done
+[scifact] hybrid-parent-child: already done
 [scifact] hybrid-hyde: 100 queries
-  189 HyDE fallback: empty response
-  245 HyDE fallback: empty response
-  154 HyDE fallback: empty response
-  161 HyDE fallback: empty response
-  999 HyDE fallback: empty response
-  351 HyDE fallback: empty response
-  790 HyDE fallback: empty response
-  1042 HyDE fallback: empty response
-  11 HyDE fallback: empty response
-  272 HyDE fallback: empty response
-  614 HyDE fallback: empty response
-  1067 HyDE fallback: empty response
-  1308 HyDE fallback: empty response
-  954 HyDE fallback: empty response
-  123 HyDE fallback: empty response
-  340 HyDE fallback: empty response
-  71 HyDE fallback: empty response
-  500 HyDE fallback: empty response
-  126 HyDE fallback: empty response
-  1378 HyDE fallback: empty response
-  1127 HyDE fallback: empty response
-  654 HyDE fallback: empty response
-  112 HyDE fallback: empty response
-  305 HyDE fallback: empty response
-  287 HyDE fallback: empty response
-  recall@5=0.786 mrr@5=0.7273 ndcg@5=0.7347 p50=1711.7ms failed=0
+  recall@5=0.8135 mrr@5=0.7215 ndcg@5=0.737 p50=551.0ms failed=0
 Wrote results/ablation_dev.csv and results/ablation_dev.png
