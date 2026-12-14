@@ -28,6 +28,9 @@ class GroqGenerator:
     def __init__(self, model: str | None = None, timeout: float = 20.0) -> None:
         self.model = model or os.getenv("GROQ_MODEL") or DEFAULT_GROQ_MODEL
         self.timeout = timeout
+        # gpt-oss spends completion tokens on reasoning, which can leave the reply empty.
+        is_reasoning = self.model.startswith("openai/gpt-oss")
+        self.options = {"reasoning_effort": "low"} if is_reasoning else {}
         self._client = None
 
     def generate(self, prompt: str) -> str:
@@ -42,6 +45,7 @@ class GroqGenerator:
             messages=[{"role": "user", "content": prompt}],
             temperature=0,
             max_completion_tokens=1024,
+            **self.options,
         )
 
         return response.choices[0].message.content or ""

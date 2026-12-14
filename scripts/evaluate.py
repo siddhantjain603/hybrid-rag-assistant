@@ -42,7 +42,10 @@ class CachedGenerator:
         self.latency_correction_ms = 0.0
 
     def generate(self, prompt: str) -> str:
-        key = hashlib.sha256(f"{self.inner.model}\n{prompt}".encode()).hexdigest()
+        # Changed generation options must not reuse old passages.
+        options = getattr(self.inner, "options", {})
+        model = f"{self.inner.model} {options}" if options else self.inner.model
+        key = hashlib.sha256(f"{model}\n{prompt}".encode()).hexdigest()
         start = perf_counter()
         self.latency_correction_ms = 0.0
         entry = self.cache.get(key)
@@ -180,7 +183,8 @@ def main() -> None:
         for name in args.variant or VARIANTS:
             done = finished.get((corpus, name))
 
-            if done and int(done["queries"]) == len(queries):
+            # A row with HyDE fallbacks is incomplete, so it is run again.
+            if done and int(done["queries"]) == len(queries) and not int(done["hyde_fallbacks"]):
                 print(f"[{corpus}] {name}: already done")
                 rows.append(done)
                 save_csv(rows, results / f"{stem}.csv")
