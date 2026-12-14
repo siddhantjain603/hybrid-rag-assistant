@@ -4,7 +4,7 @@ name: Evaluate retrieval
 # scripts.evaluate, for example "--split dev". Results go to the eval-results branch.
 on:
   push:
-    branches: [m4-evaluation, main]
+    branches: [m4-evaluation]
     paths: [.github/eval-args]
   workflow_dispatch:
 
