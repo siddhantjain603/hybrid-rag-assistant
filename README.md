@@ -1030,6 +1030,7 @@ using `docs/gold_review.md`. It defines evidence spans, not reference answers.
 ``` powershell
 uv run python -m scripts.evaluate --corpus custom   # dev split
 uv run python -m scripts.evaluate                   # dev, custom and SciFact (seeded sample of 100 SciFact dev queries)
+uv run python -m scripts.evaluate --resume          # continue an interrupted run
 uv run python -m scripts.evaluate --split test      # once, after freezing
 ```
 

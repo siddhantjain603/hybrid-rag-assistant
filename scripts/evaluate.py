@@ -111,6 +111,26 @@ def save_csv(rows: list[dict], path: Path) -> None:
         writer.writerows(rows)
 
 
+def load_finished(path: Path, split: str, gold_hash: str) -> dict:
+    """Rows of an interrupted run that are still valid, keyed by (corpus, variant)."""
+    if not path.exists():
+        return {}
+
+    numbers = [f"{metric}{suffix}" for metric in METRICS for suffix in ("", "_low", "_high")]
+
+    with path.open(encoding="utf-8", newline="") as handle:
+        rows = [
+            row
+            for row in csv.DictReader(handle)
+            if row["split"] == split and row["gold_sha256"] == gold_hash
+        ]
+
+    for row in rows:
+        row.update({name: float(row[name]) for name in numbers})
+
+    return {(row["corpus"], row["variant"]): row for row in rows}
+
+
 def main() -> None:
     parser = argparse.ArgumentParser(description="Run the retrieval ablation.")
     parser.add_argument("--corpus", choices=["custom", "scifact", "all"], default="all")
@@ -122,6 +142,9 @@ def main() -> None:
         type=int,
         default=100,
         help="seeded sample of the SciFact dev queries (test always runs in full)",
+    )
+    parser.add_argument(
+        "--resume", action="store_true", help="keep variants an interrupted run already saved"
     )
     args = parser.parse_args()
 
@@ -150,9 +173,19 @@ def main() -> None:
     # A partial run must not overwrite the full report.
     partial = args.limit or args.variant or args.corpus != "all"
     stem = f"ablation_{args.split}" + ("_partial" if partial else "")
+    gold_hash = hashlib.sha256(GOLD.read_bytes().replace(b"\r\n", b"\n")).hexdigest()[:12]
+    finished = load_finished(results / f"{stem}.csv", args.split, gold_hash) if args.resume else {}
 
     for corpus, (store, queries) in loaded.items():
         for name in args.variant or VARIANTS:
+            done = finished.get((corpus, name))
+
+            if done and int(done["queries"]) == len(queries):
+                print(f"[{corpus}] {name}: already done")
+                rows.append(done)
+                save_csv(rows, results / f"{stem}.csv")
+                continue
+
             config = VARIANTS[name]
             generator = None
 
@@ -174,8 +207,7 @@ def main() -> None:
                 pipeline.reranker.score("warm up", ["warm up"])
 
             row = {"corpus": corpus, "split": args.split, **evaluate(pipeline, queries)}
-            gold_bytes = GOLD.read_bytes().replace(b"\r\n", b"\n")
-            row["gold_sha256"] = hashlib.sha256(gold_bytes).hexdigest()[:12]
+            row["gold_sha256"] = gold_hash
             rows.append(row)
             print(
                 f"  recall@5={row['recall@5']} mrr@5={row['mrr@5']} ndcg@5={row['ndcg@5']} "

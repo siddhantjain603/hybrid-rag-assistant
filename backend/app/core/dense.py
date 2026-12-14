@@ -57,7 +57,9 @@ class SentenceTransformerEncoder:
             texts,
             convert_to_numpy=True,
             normalize_embeddings=True,
-            show_progress_bar=False,
+            batch_size=16,
+            # Embedding a large corpus takes minutes on CPU, so show that it is moving.
+            show_progress_bar=len(texts) > 500,
         )
 
         return np.asarray(vectors, dtype=np.float32)
