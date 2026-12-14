@@ -36,7 +36,7 @@ def load_secrets() -> None:
         pass  # no secrets.toml on a local run
 
 
-@st.cache_resource(show_spinner="Reading documents...")
+@st.cache_resource(show_spinner=False)
 def get_store():
     return build_store(ROOT_DIR / "data" / "docs")
 

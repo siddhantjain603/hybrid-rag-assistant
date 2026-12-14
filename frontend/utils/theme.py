@@ -159,6 +159,10 @@ hr{border-color:var(--line)!important;}
 .st-key-answer-cached{border-left-color:var(--hit);}
 [data-testid="stSidebar"] [data-baseweb="select"]>div{background:var(--panel-2);border-color:var(--line-2);border-radius:10px;}
 .stTextInput>div,.stTextInput>div>div,.stTextInput>div>div>div{min-height:52px;overflow:visible!important;}
+.st-key-startup [data-testid="stElementContainer"],.st-key-startup [data-testid="stSpinner"]{width:100%!important;}
+.st-key-startup [data-testid="stSpinner"]{min-height:70vh;display:flex;align-items:center;justify-content:center;}
+.st-key-startup [data-testid="stSpinner"]>div{justify-content:center;}
+.st-key-startup [data-testid="stSpinner"] p{font-size:1.35rem;font-weight:600;}
 /* ---------- responsive ---------- */
 @media(max-width:820px){
   .stats{grid-template-columns:repeat(2,1fr);} .steps3{grid-template-columns:1fr;} .hero2 p{font-size:16px;}

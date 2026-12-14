@@ -16,7 +16,7 @@ st.set_page_config(page_title="Hybrid RAG Assistant", page_icon="🔎")
 theme.apply_theme()
 
 # The model libraries take a while to import, so say so instead of showing a blank page.
-with st.spinner("Starting up. The first load can take a minute..."):
+with st.container(key="startup"), st.spinner("Starting up. The first load can take a minute..."):
     from backend.app.core.llm import FallbackGenerator, fallback_chain
     from backend.app.core.semantic_cache import SemanticCache
     from backend.app.schemas.config import VARIANTS
@@ -29,11 +29,12 @@ with st.spinner("Starting up. The first load can take a minute..."):
         warm_llm,
     )
 
+    store = get_store()
+
 load_secrets()
 theme.sidebar_brand_and_nav("ask")
 
 names = list(VARIANTS)
-store = get_store()
 
 theme.sidebar_section("Controls")
 
