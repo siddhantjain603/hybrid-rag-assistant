@@ -1,6 +1,5 @@
 """Compare two retrieval strategies on the same question."""
 
-import os
 import sys
 from pathlib import Path
 
@@ -8,6 +7,7 @@ sys.path.insert(0, str(Path(__file__).resolve().parents[2]))
 
 import streamlit as st  # noqa: E402
 
+from backend.app.core.llm import fallback_chain  # noqa: E402
 from backend.app.schemas.config import VARIANTS  # noqa: E402
 from frontend.utils import theme  # noqa: E402
 from frontend.utils.loader import get_pipeline, get_store, load_secrets  # noqa: E402
@@ -44,8 +44,8 @@ if submitted and question.strip():
         with column:
             theme.section("A" if column_number == 0 else "B", name)
 
-            if VARIANTS[name].use_hyde and not os.getenv("GROQ_API_KEY"):
-                st.warning("HyDE needs GROQ_API_KEY.")
+            if VARIANTS[name].use_hyde and not fallback_chain():
+                st.warning("HyDE needs GROQ_API_KEY or GEMINI_API_KEY.")
                 continue
 
             pipeline = get_pipeline(name)

@@ -8,7 +8,7 @@ from dotenv import load_dotenv
 
 from backend.app.core.bm25 import BM25Retriever
 from backend.app.core.dense import DenseRetriever, SentenceTransformerEncoder
-from backend.app.core.hyde import GroqGenerator
+from backend.app.core.llm import FallbackGenerator
 from backend.app.core.rerank import FlashRankReranker
 from backend.app.core.store import build_store
 from backend.app.schemas.config import MINILM_EMBEDDING, VARIANTS
@@ -23,7 +23,13 @@ def load_secrets() -> None:
     load_dotenv(ROOT_DIR / ".env")
 
     try:
-        for key in ("GROQ_API_KEY", "GROQ_MODEL"):
+        for key in (
+            "GROQ_API_KEY",
+            "GROQ_MODEL",
+            "GROQ_FALLBACK_MODEL",
+            "GEMINI_API_KEY",
+            "GEMINI_MODEL",
+        ):
             if key in st.secrets:
                 os.environ[key] = str(st.secrets[key])
     except FileNotFoundError:
@@ -61,6 +67,6 @@ def get_pipeline(name: str) -> RetrievalPipeline:
     if config.reranker:
         reranker = FlashRankReranker(config.reranker, cache_dir=CACHE_DIR / "flashrank")
 
-    generator = GroqGenerator() if config.use_hyde else None
+    generator = FallbackGenerator() if config.use_hyde else None
 
     return RetrievalPipeline(store, config, bm25, dense, reranker, generator)

@@ -7,6 +7,7 @@ dependencies = [
     "flashrank>=0.2.10",
     "google-genai>=3.6.1",
     "groq>=1.7.0",
+    "litellm==1.110.3",
     "numpy>=2.5.5",
     "pydantic>=2.14.4",
     "pypdf>=7.2.0",

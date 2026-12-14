@@ -1,6 +1,5 @@
 """Ask a question and get a cited answer."""
 
-import os
 import sys
 from pathlib import Path
 
@@ -8,7 +7,7 @@ sys.path.insert(0, str(Path(__file__).resolve().parents[1]))
 
 import streamlit as st  # noqa: E402
 
-from backend.app.core.hyde import GroqGenerator  # noqa: E402
+from backend.app.core.llm import FallbackGenerator, fallback_chain  # noqa: E402
 from backend.app.core.semantic_cache import SemanticCache  # noqa: E402
 from backend.app.schemas.config import VARIANTS  # noqa: E402
 from backend.app.services.generation import answer_question  # noqa: E402
@@ -54,8 +53,8 @@ theme.hero(
     ],
 )
 
-if not os.getenv("GROQ_API_KEY"):
-    st.warning("GROQ_API_KEY is not set, so answers are off. Retrieval Lab still works.")
+if not fallback_chain():
+    st.warning("No LLM API key is set, so answers are off. Retrieval Lab still works.")
     st.stop()
 
 # One cache per variant and per visitor.
@@ -83,12 +82,14 @@ if submitted and question.strip():
     pipeline = get_pipeline(variant)
 
     with st.spinner("Searching and writing the answer..."):
-        answer = answer_question(question, pipeline, GroqGenerator(), cache)
+        answer = answer_question(question, pipeline, FallbackGenerator(), cache)
 
     if not answer.cached:
         st.session_state.questions_asked += 1
 
-    theme.section("02", "Answer", "from cache" if answer.cached else "from Groq")
+    model = next((e.detail.get("model") for e in answer.trace if e.stage == "generate"), None)
+    source = "cache" if answer.cached else model or "the LLM"
+    theme.section("02", "Answer", f"from {source}")
     theme.pipeline_trace(answer.trace)
 
     if answer.failed:

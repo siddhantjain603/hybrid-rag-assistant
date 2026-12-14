@@ -87,7 +87,8 @@ def answer_question(
         message = f"Could not generate an answer ({reason}). Please try again."
         return Answer(message, trace=trace, failed=True)
 
-    trace.append(TraceEvent("generate", "ok", elapsed))
+    model = getattr(llm, "last_model", None)
+    trace.append(TraceEvent("generate", "ok", elapsed, {"model": model} if model else {}))
     abstained = ABSTAIN_ANSWER.rstrip(".").lower() in text.lower()
     citations = {} if abstained else extract_citations(text, retrieved.context)
     answer = Answer(text, citations, trace, abstained=abstained)
