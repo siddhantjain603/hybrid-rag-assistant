@@ -1,44 +1,18 @@
-[custom] bm25: 30 queries
-  recall@5=0.7333 mrr@5=0.6633 ndcg@5=0.6802 p50=0.3ms failed=0
-[custom] dense-minilm: 30 queries
-  recall@5=0.8333 mrr@5=0.5994 ndcg@5=0.6573 p50=10.8ms failed=0
-[custom] dense-bge: 30 queries
-  recall@5=0.8 mrr@5=0.6094 ndcg@5=0.6568 p50=20.6ms failed=0
-[custom] hybrid-rrf: 30 queries
-  recall@5=0.85 mrr@5=0.6594 ndcg@5=0.7045 p50=11.1ms failed=0
-[custom] hybrid-tinybert: 30 queries
-  recall@5=0.9 mrr@5=0.8083 ndcg@5=0.8318 p50=79.4ms failed=0
-[custom] hybrid-minilm-l12: 30 queries
-  recall@5=0.9167 mrr@5=0.8583 ndcg@5=0.8693 p50=975.0ms failed=0
-[custom] hybrid-parent-child: 30 queries
-  recall@5=0.95 mrr@5=0.8944 ndcg@5=0.905 p50=959.0ms failed=0
-[custom] hybrid-hyde: 30 queries
-  recall@5=0.6833 mrr@5=0.5639 ndcg@5=0.5919 p50=485.3ms failed=0
-[scifact] bm25: 300 queries
-  recall@5=0.7226 mrr@5=0.6301 ndcg@5=0.6464 p50=16.4ms failed=0
-[scifact] dense-minilm: 300 queries
-  recall@5=0.7379 mrr@5=0.5997 ndcg@5=0.6293 p50=30.3ms failed=0
-[scifact] dense-bge: 300 queries
-  recall@5=0.759 mrr@5=0.6729 ndcg@5=0.6853 p50=57.0ms failed=0
-[scifact] hybrid-rrf: 300 queries
-  recall@5=0.7627 mrr@5=0.6414 ndcg@5=0.6669 p50=55.6ms failed=0
-[scifact] hybrid-tinybert: 300 queries
-  recall@5=0.7256 mrr@5=0.6377 ndcg@5=0.6524 p50=211.2ms failed=0
-[scifact] hybrid-minilm-l12: 300 queries
-  recall@5=0.7371 mrr@5=0.6427 ndcg@5=0.6596 p50=2702.6ms failed=0
-[scifact] hybrid-parent-child: 300 queries
-  recall@5=0.7371 mrr@5=0.6427 ndcg@5=0.6596 p50=2706.5ms failed=0
+[custom] bm25: already done
+[custom] dense-minilm: already done
+[custom] dense-bge: already done
+[custom] hybrid-rrf: already done
+[custom] hybrid-tinybert: already done
+[custom] hybrid-minilm-l12: already done
+[custom] hybrid-parent-child: already done
+[custom] hybrid-hyde: already done
+[scifact] bm25: already done
+[scifact] dense-minilm: already done
+[scifact] dense-bge: already done
+[scifact] hybrid-rrf: already done
+[scifact] hybrid-tinybert: already done
+[scifact] hybrid-minilm-l12: already done
+[scifact] hybrid-parent-child: already done
 [scifact] hybrid-hyde: 300 queries
-  1298 HyDE fallback: RateLimitError
-  1316 HyDE fallback: RateLimitError
-  1320 HyDE fallback: RateLimitError
-  1335 HyDE fallback: RateLimitError
-  1336 HyDE fallback: RateLimitError
-  1344 HyDE fallback: RateLimitError
-  1362 HyDE fallback: RateLimitError
-  1363 HyDE fallback: RateLimitError
-  1370 HyDE fallback: RateLimitError
-  1389 HyDE fallback: RateLimitError
-  1395 HyDE fallback: RateLimitError
-  recall@5=0.785 mrr@5=0.6597 ndcg@5=0.6881 p50=585.0ms failed=0
+  recall@5=0.785 mrr@5=0.6608 ndcg@5=0.6889 p50=575.0ms failed=0
 Wrote results/ablation_test.csv and results/ablation_test.png
