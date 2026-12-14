@@ -1,0 +1,96 @@
+name: Evaluate retrieval
+
+# Runs when .github/eval-args is pushed. That file holds the extra arguments for
+# scripts.evaluate, for example "--split dev". Results go to the eval-results branch.
+on:
+  push:
+    branches: [m4-evaluation, main]
+    paths: [.github/eval-args]
+  workflow_dispatch:
+
+permissions:
+  contents: write
+
+concurrency:
+  group: evaluate
+
+jobs:
+  evaluate:
+    runs-on: ubuntu-latest
+    timeout-minutes: 350
+    env:
+      GROQ_API_KEY: ${{ secrets.GROQ_API_KEY }}
+      HF_HUB_DISABLE_PROGRESS_BARS: "1"
+
+    steps:
+      - name: Check out the code
+        uses: actions/checkout@v4
+
+      - name: Require the Groq key
+        run: |
+          if [ -z "$GROQ_API_KEY" ]; then
+            echo "::error::Add GROQ_API_KEY under Settings > Secrets and variables > Actions"
+            exit 1
+          fi
+
+      - name: Set up Python
+        uses: actions/setup-python@v5
+        with:
+          python-version: "3.13"
+
+      - name: Install uv
+        uses: astral-sh/setup-uv@v6
+        with:
+          enable-cache: true
+
+      - name: Install dependencies
+        run: uv sync --locked
+
+      - name: Restore models, embeddings and HyDE passages
+        uses: actions/cache/restore@v4
+        with:
+          path: |
+            .cache
+            ~/.cache/huggingface
+          key: eval-${{ github.run_id }}-${{ github.run_attempt }}
+          restore-keys: eval-
+
+      - name: Restore results of an interrupted run
+        run: |
+          if git fetch origin eval-results; then
+            git checkout FETCH_HEAD -- results || true
+            git reset -q
+          fi
+
+      - name: Evaluate
+        run: |
+          set -o pipefail
+          mkdir -p results
+          uv run python -u -m scripts.evaluate --resume $(cat .github/eval-args) 2>&1 |
+            tee eval-output.txt
+
+      - name: Save the cache
+        if: always()
+        uses: actions/cache/save@v4
+        with:
+          path: |
+            .cache
+            ~/.cache/huggingface
+          key: eval-${{ github.run_id }}-${{ github.run_attempt }}
+
+      - name: Publish results to the eval-results branch
+        if: always()
+        run: |
+          grep -E "^\[|recall@5=|fallback|failed:|Error|^Wrote" eval-output.txt > results/run_summary.txt || true
+          mkdir -p /tmp/out && cp -r results /tmp/out/
+          git config user.name "github-actions[bot]"
+          git config user.email "41898282+github-actions[bot]@users.noreply.github.com"
+          if git fetch origin eval-results; then
+            git checkout -f -B eval-results FETCH_HEAD
+          else
+            git checkout -f -B eval-results
+          fi
+          mkdir -p results && cp -r /tmp/out/results/. results/
+          git add -f results
+          git commit -m "Evaluation results from run ${{ github.run_id }}" || exit 0
+          git push origin eval-results
