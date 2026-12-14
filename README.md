@@ -93,7 +93,8 @@ flowchart TD
     F --> R[Cross-encoder rerank, optional]
     R --> X[Top 5, child or parent passages]
     X --> L[LLM with fallback]
-    L --> O[Cited answer or abstention]
+    L --> V[Grounding check, optional]
+    V --> O[Cited answer or abstention]
 ```
 
 `bm25` and `dense-*` variants use one retriever and skip fusion.
@@ -109,6 +110,7 @@ flowchart TD
 | Context | Parent passages are deduplicated and limited to 2000 tokens |
 | Semantic cache | Reused from [P1](https://github.com/siddhantjain603/semantic-cache-assistant), cosine distance threshold 0.25, one per variant and session |
 | Answer | Cites `[Source n]`, or replies "I could not find this in the documents." |
+| Grounding check | A second LLM call returns grounded, partial or unsupported. Unsupported answers are withheld. If the check fails, the answer is shown as unchecked |
 
 ### Model fallback
 
@@ -125,6 +127,7 @@ comparable.
 
 -   **Ask:** choose a variant, ask a question, see the cited answer, sources and time
     per stage. Each session is limited to 20 questions to protect the free quota.
+    The **Grounding check** toggle is off by default and adds one LLM call.
 -   **Retrieval Lab:** compare the ranking and latency of two variants side by side.
     Retrieval quality metrics are in this README, not in the app.
 
@@ -145,8 +148,8 @@ uv run streamlit run frontend/app.py
 | Variable | Needed for |
 |---|---|
 | `GROQ_API_KEY` | Answers and HyDE |
-| `GEMINI_API_KEY` | Optional last fallback |
-| `GROQ_MODEL`, `GROQ_FALLBACK_MODEL`, `GEMINI_MODEL` | Optional model overrides |
+| `GEMINI_API_KEY` | Optional last fallback, and the evaluation judge |
+| `GROQ_MODEL`, `GROQ_FALLBACK_MODEL`, `GEMINI_MODEL`, `GEMINI_JUDGE_MODEL` | Optional model overrides |
 
 Never commit `.env`. On Streamlit Community Cloud, put the same names in **Secrets**.
 The first load downloads and warms the models, so it is slow.
@@ -195,6 +198,25 @@ workflow runs the same command: add `GROQ_API_KEY` as a repository secret and pu
 change to `.github/eval-args` on the `m4-evaluation` branch. Results are committed to
 the `eval-results` branch.
 
+### Generation quality
+
+``` powershell
+uv run python -m scripts.evaluate_generation                # dev split
+uv run python -m scripts.evaluate_generation --split test   # final run only
+```
+
+Each question is answered once by `gpt-oss-120b`, then scored with and without the
+grounding check, so the check is the only difference between the two. Gemini judges
+**faithfulness** (claims supported by the retrieved sources) and **correctness** (matches
+the [reference answer](docs/answers_review.md)). Abstentions are scored without a judge:
+on an answerable question they count as a false abstention, on an unanswerable one as
+correct behaviour. The script also reports the extra latency of the check, and how often
+the check flagged answers that the judge called unfaithful.
+
+It needs `GROQ_API_KEY` and `GEMINI_API_KEY`. One split uses a large part of Groq's daily
+free token limit, so run dev and test on different days. The **Evaluate generation**
+workflow runs it on push of `.github/eval-gen-args` on the `m5-selfcheck` branch.
+
 ------------------------------------------------------------------------
 
 ## Project structure
@@ -204,11 +226,11 @@ backend/app/
   core/         chunking, BM25, dense, fusion, rerank, HyDE, context, cache, LLM
   schemas/      the eight variant configurations
   services/     retrieval pipeline and answer generation
-  evaluation/   metrics, datasets, runner
+  evaluation/   metrics, datasets, runner, judge
 backend/tests/  tests with fake models
 frontend/       Streamlit app and Retrieval Lab
 scripts/        evaluation and smoke scripts
-data/           documents and gold questions
+data/           documents, gold questions and reference answers
 results/        evaluation reports
 docs/           design notes (architecture.md describes the original plan)
 ```
@@ -223,7 +245,7 @@ docs/           design notes (architecture.md describes the original plan)
 | M2 Retrievers and shared interface | Done |
 | M3 Hybrid, reranking, HyDE, parent-child | Done |
 | M4 Evaluation and ablation | Done |
-| M5 Generation and judging | **In progress.** Answers, citations and abstention are done. Grounding self-check, reference answers, Gemini judge and abstention evaluation are not |
+| M5 Generation and judging | **In progress.** Self-check, judge and evaluation script are written. Reference answers need review, and the evaluation has not been run |
 | M6 Streamlit app and cache | Done, apart from showing quality metrics in the app |
 | M7 FastAPI, Docker, release `v1.0.0` | Not started |
 
