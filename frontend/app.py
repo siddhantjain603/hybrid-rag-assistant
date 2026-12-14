@@ -7,25 +7,29 @@ sys.path.insert(0, str(Path(__file__).resolve().parents[1]))
 
 import streamlit as st  # noqa: E402
 
-from backend.app.core.llm import FallbackGenerator, fallback_chain  # noqa: E402
-from backend.app.core.semantic_cache import SemanticCache  # noqa: E402
-from backend.app.schemas.config import VARIANTS  # noqa: E402
-from backend.app.services.generation import answer_question  # noqa: E402
 from frontend.utils import theme  # noqa: E402
-from frontend.utils.loader import (  # noqa: E402
-    get_encoder,
-    get_pipeline,
-    get_store,
-    load_secrets,
-)
 
 # Protects the free Groq quota on the public app.
 MAX_QUESTIONS = 20
 
 st.set_page_config(page_title="Hybrid RAG Assistant", page_icon="🔎")
-load_secrets()
-
 theme.apply_theme()
+
+# The model libraries take a while to import, so say so instead of showing a blank page.
+with st.spinner("Starting up. The first load can take a minute..."):
+    from backend.app.core.llm import FallbackGenerator, fallback_chain
+    from backend.app.core.semantic_cache import SemanticCache
+    from backend.app.schemas.config import VARIANTS
+    from backend.app.services.generation import answer_question
+    from frontend.utils.loader import (
+        get_encoder,
+        get_pipeline,
+        get_store,
+        load_secrets,
+        warm_llm,
+    )
+
+load_secrets()
 theme.sidebar_brand_and_nav("ask")
 
 names = list(VARIANTS)
@@ -56,6 +60,10 @@ theme.hero(
 if not fallback_chain():
     st.warning("No LLM API key is set, so answers are off. Retrieval Lab still works.")
     st.stop()
+
+# Load the models before the first question, not during it.
+get_pipeline(variant)
+warm_llm()
 
 # One cache per variant and per visitor.
 caches = st.session_state.setdefault("caches", {})

@@ -69,4 +69,17 @@ def get_pipeline(name: str) -> RetrievalPipeline:
 
     generator = FallbackGenerator() if config.use_hyde else None
 
+    # Models load on first use, so use them once now. HyDE is left out: no LLM call.
+    if dense is not None:
+        dense.retrieve("warm up", 1)
+
+    if reranker is not None:
+        reranker.score("warm up", ["warm up"])
+
     return RetrievalPipeline(store, config, bm25, dense, reranker, generator)
+
+
+@st.cache_resource(show_spinner="Loading the LLM client...")
+def warm_llm() -> None:
+    """Import LiteLLM ahead of the first question. The import alone takes seconds."""
+    import litellm  # noqa: F401

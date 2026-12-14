@@ -42,10 +42,18 @@ class SentenceTransformerEncoder:
         if self._model is None:
             from sentence_transformers import SentenceTransformer
 
-            self._model = SentenceTransformer(
-                self.model_name,
-                device=self.device,
-            )
+            try:
+                # A downloaded model loads without asking the Hugging Face Hub again.
+                self._model = SentenceTransformer(
+                    self.model_name,
+                    device=self.device,
+                    local_files_only=True,
+                )
+            except OSError:
+                self._model = SentenceTransformer(
+                    self.model_name,
+                    device=self.device,
+                )
 
         return self._model
 
