@@ -34,8 +34,13 @@ SCIENCE_HYDE_PROMPT = (
 class CachedGenerator:
     """Disk-cached HyDE passages with backoff, so reruns do not spend quota."""
 
-    def __init__(self, inner: GroqGenerator, path: Path, pauses=(5, 20, 60)) -> None:
+    def __init__(
+        self, inner: GroqGenerator, path: Path, pauses=(5, 20, 60), spacing: float = 0.0
+    ) -> None:
         self.inner, self.path, self.pauses = inner, path, pauses
+        # Minimum seconds between two real calls, to stay under a tokens-per-minute limit.
+        self.spacing = spacing
+        self._last_call = 0.0
         self.cache = json.loads(path.read_text(encoding="utf-8")) if path.exists() else {}
         # Added to the measured latency: a cache hit costs what the original call did,
         # and rate-limit pauses do not count.
@@ -55,7 +60,13 @@ class CachedGenerator:
             self.latency_correction_ms = entry["ms"] - (perf_counter() - start) * 1000
             return entry["text"]
 
+        wait = self.spacing - (time.monotonic() - self._last_call)
+
+        if wait > 0:
+            time.sleep(wait)
+
         for pause in (*self.pauses, None):
+            self._last_call = time.monotonic()
             attempt = perf_counter()
 
             try:
