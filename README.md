@@ -131,6 +131,34 @@ comparable.
 -   **Retrieval Lab:** compare the ranking and latency of two variants side by side.
     Retrieval quality metrics are in this README, not in the app.
 
+-   **API:** the same code behind HTTP, see below.
+
+### API
+
+``` powershell
+uv run uvicorn backend.app.api.main:app
+```
+
+| Endpoint | Purpose |
+|---|---|
+| `GET /health` | The process is alive. Loads no models and calls no LLM |
+| `GET /variants` | The eight variant names and the default |
+| `POST /ask` | `{"question": "...", "variant": "hybrid-tinybert", "grounding_check": false}` returns the answer, citations, grounding verdict, model and per-stage trace |
+
+Invalid input gives 422, a missing API key 503 and a failed LLM call 502. There is no
+rate limit or authentication yet, so do not expose it publicly as it is. Interactive docs
+are at `/docs`.
+
+### Docker
+
+``` powershell
+docker build -t hybrid-rag-api .
+docker run -p 8000:8000 --env-file .env hybrid-rag-api
+```
+
+Keys are passed at run time and never copied into the image. Models download on the first
+request, so the first answer is slow.
+
 ------------------------------------------------------------------------
 
 ## Run it locally
@@ -223,6 +251,7 @@ workflow runs it on push of `.github/eval-gen-args` on the `m5-selfcheck` branch
 
 ``` text
 backend/app/
+  api/          FastAPI routes
   core/         chunking, BM25, dense, fusion, rerank, HyDE, context, cache, LLM
   schemas/      the eight variant configurations
   services/     retrieval pipeline and answer generation
@@ -247,7 +276,7 @@ docs/           design notes (architecture.md describes the original plan)
 | M4 Evaluation and ablation | Done |
 | M5 Generation and judging | **In progress.** Self-check, judge and evaluation script are written. Reference answers need review, and the evaluation has not been run |
 | M6 Streamlit app and cache | Done, apart from showing quality metrics in the app |
-| M7 FastAPI, Docker, release `v1.0.0` | Not started |
+| M7 FastAPI, Docker, release `v1.0.0` | **In progress.** FastAPI is written and tested. The Dockerfile is written but not yet built. Docs and the release tag remain |
 
 **Out of scope for this project:** guardrails and PII protection (P3), tool use and
 agents (P4).
