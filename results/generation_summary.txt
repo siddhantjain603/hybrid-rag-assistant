@@ -1,0 +1,4 @@
+no-check: correct=0.9667 faithful=1.0 false_abstention=0.0333 unanswerable_abstention=1.0 failed=0 unjudged=0
+self-check: correct=0.9667 faithful=1.0 false_abstention=0.0333 unanswerable_abstention=1.0 failed=0 unjudged=0
+self-check: {'verdicts': {'grounded': 29}, 'unfaithful_flagged': '0/0', 'faithful_flagged': '0/29', 'extra_p50_ms': 414.5, 'extra_p95_ms': 717.6}
+Wrote results/generation_dev.csv and results/generation_dev.jsonl
