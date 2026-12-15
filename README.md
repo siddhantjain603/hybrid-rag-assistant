@@ -261,7 +261,7 @@ frontend/       Streamlit app and Retrieval Lab
 scripts/        evaluation and smoke scripts
 data/           documents, gold questions and reference answers
 results/        evaluation reports
-docs/           design notes (architecture.md describes the original plan)
+docs/           design notes (architecture.md describes the current design)
 ```
 
 ------------------------------------------------------------------------
