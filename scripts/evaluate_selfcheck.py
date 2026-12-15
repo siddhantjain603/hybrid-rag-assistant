@@ -45,8 +45,9 @@ INVENTED = (
 KINDS = ("clean", "fabricated", "wrong-source")
 # 30 questions = 90 calls. All 60 would use most of Groq's daily free tokens.
 DEFAULT_QUESTIONS = 30
-# One call about every 8 s keeps a small prompt under the per-minute token limit.
-CALL_SPACING_SECONDS = 8.0
+# A call uses about 2,500 tokens including reasoning and the free limit is 8,000 per
+# minute, so about 20 s between calls. At 8 s a first run hit the limit on 21 of 60 calls.
+CALL_SPACING_SECONDS = 20.0
 
 
 def passages(evidence: list[dict]) -> list[ContextPassage]:
