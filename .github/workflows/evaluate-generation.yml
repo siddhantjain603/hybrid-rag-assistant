@@ -1,7 +1,7 @@
 name: Evaluate generation
 
 # Runs when .github/eval-gen-args is pushed. That file holds the extra arguments for
-# scripts.evaluate_generation, for example "--split dev". Results go to eval-results.
+# scripts.evaluate_generation, for example "--split dev", or "selfcheck" for the stress test. Results go to eval-results.
 on:
   push:
     branches: [m5-selfcheck]
@@ -62,8 +62,11 @@ jobs:
       - name: Evaluate
         run: |
           set -o pipefail
-          uv run python -u -m scripts.evaluate_generation $(cat .github/eval-gen-args) 2>&1 |
-            tee eval-output.txt
+          args="$(cat .github/eval-gen-args)"
+          module=scripts.evaluate_generation
+          # "selfcheck" as the first word runs the stress test of the grounding check.
+          case "$args" in selfcheck*) module=scripts.evaluate_selfcheck; args="${args#selfcheck}";; esac
+          uv run python -u -m $module $args 2>&1 | tee eval-output.txt
 
       - name: Save the cache
         if: always()
@@ -78,8 +81,8 @@ jobs:
         if: always()
         run: |
           mkdir -p /tmp/out
-          cp results/generation_* /tmp/out/ 2>/dev/null || true
-          grep -E "failed|correct=|self-check:|Error|^Wrote" eval-output.txt > /tmp/out/generation_summary.txt || true
+          cp results/generation_* results/selfcheck_* /tmp/out/ 2>/dev/null || true
+          grep -E "failed|correct=|flagged=|self-check:|Error|^Wrote" eval-output.txt > /tmp/out/run_summary_last.txt || true
           git config user.name "github-actions[bot]"
           git config user.email "41898282+github-actions[bot]@users.noreply.github.com"
           if git fetch origin eval-results; then
