@@ -1,6 +1,6 @@
 """Test the grounding check on answers that are wrong on purpose.
 
-uv run python -m scripts.evaluate_selfcheck              # all 60 answerable questions
+uv run python -m scripts.evaluate_selfcheck              # first 30 answerable questions
 uv run python -m scripts.evaluate_selfcheck --limit 5    # quick check
 
 The normal evaluation has almost no bad answers, so it cannot show what the check catches.
@@ -11,13 +11,15 @@ Here every case is built from the gold evidence, so its label is known without a
   wrong-source reference answer, sources of an unrelated question  -> should be flagged
 
 "Flagged" means partial or unsupported. The cases are not used to tune the check prompt.
-Needs GROQ_API_KEY. Writes results/selfcheck_stress.csv and .jsonl.
+A rate-limited call is retried with pauses; if it still fails the verdict is "unknown",
+which is counted, not hidden. Needs GROQ_API_KEY. Writes results/selfcheck_stress.csv and .jsonl.
 """
 
 import argparse
 import json
 import os
 from collections import Counter, defaultdict
+from collections.abc import Callable
 from pathlib import Path
 
 from dotenv import load_dotenv
@@ -41,6 +43,10 @@ INVENTED = (
     "The default value is 128 and it should never be changed.",
 )
 KINDS = ("clean", "fabricated", "wrong-source")
+# 30 questions = 90 calls. All 60 would use most of Groq's daily free tokens.
+DEFAULT_QUESTIONS = 30
+# One call about every 8 s keeps a small prompt under the per-minute token limit.
+CALL_SPACING_SECONDS = 8.0
 
 
 def passages(evidence: list[dict]) -> list[ContextPassage]:
@@ -72,13 +78,19 @@ def build_cases(gold: list[dict], references: dict[str, str]) -> list[dict]:
     return cases
 
 
-def run_cases(cases: list[dict], verifier: TextGenerator) -> list[dict]:
+def run_cases(
+    cases: list[dict], verifier: TextGenerator, on_result: Callable[[dict], None] | None = None
+) -> list[dict]:
     results = []
 
     for case in cases:
         context = passages(case["evidence"])
         verdict, _ = verify_answer(case["question"], case["answer"], context, verifier)
-        results.append({k: v for k, v in case.items() if k != "evidence"} | {"verdict": verdict})
+        result = {k: v for k, v in case.items() if k != "evidence"} | {"verdict": verdict}
+        results.append(result)
+
+        if on_result is not None:
+            on_result(result)
 
     return results
 
@@ -115,7 +127,12 @@ def summarize(results: list[dict]) -> list[dict]:
 
 def main() -> None:
     parser = argparse.ArgumentParser(description="Stress-test the grounding check.")
-    parser.add_argument("--limit", type=int, help="first N questions only")
+    parser.add_argument(
+        "--limit",
+        type=int,
+        default=DEFAULT_QUESTIONS,
+        help=f"first N answerable questions (default {DEFAULT_QUESTIONS}, 3 calls each)",
+    )
     args = parser.parse_args()
 
     load_dotenv(ROOT_DIR / ".env")
@@ -127,17 +144,29 @@ def main() -> None:
     gold = [row for row in read_gold(GOLD) if row["evidence"]]
     cases = build_cases(gold, references)
 
-    if args.limit:
-        cases = cases[: args.limit * len(KINDS)]
+    cases = cases[: args.limit * len(KINDS)]
 
     results_dir = ROOT_DIR / "results"
     results_dir.mkdir(exist_ok=True)
-    verifier = CachedGenerator(GroqGenerator(), ROOT_DIR / ".cache" / "selfcheck.json")
-    results = run_cases(cases, verifier)
-    stem = "selfcheck_stress" + ("_partial" if args.limit else "")
+    verifier = CachedGenerator(
+        GroqGenerator(), ROOT_DIR / ".cache" / "selfcheck.json", spacing=CALL_SPACING_SECONDS
+    )
+    stem = "selfcheck_stress" + ("" if args.limit == DEFAULT_QUESTIONS else "_partial")
+    done = 0
 
     with (results_dir / f"{stem}.jsonl").open("w", encoding="utf-8") as handle:
-        handle.writelines(json.dumps(result) + "\n" for result in results)
+
+        def record(result: dict) -> None:
+            nonlocal done
+            done += 1
+            handle.write(json.dumps(result) + "\n")
+            handle.flush()
+            print(
+                f"[{done}/{len(cases)}] {result['id']} {result['kind']}: {result['verdict']}",
+                flush=True,
+            )
+
+        results = run_cases(cases, verifier, record)
 
     rows = [{"verifier": verifier.inner.model} | row for row in summarize(results)]
     save_csv(rows, results_dir / f"{stem}.csv")

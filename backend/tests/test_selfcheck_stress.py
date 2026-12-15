@@ -41,3 +41,10 @@ def test_summary_counts_flagged_verdicts_per_kind():
 
     assert set(rows) == set(KINDS)
     assert rows["clean"]["flagged"] == 1.0 and rows["clean"]["partial"] == 4
+
+
+def test_progress_callback_gets_every_result():
+    seen = []
+    results = run_cases(build_cases(GOLD, REFERENCES), FakeGenerator("GROUNDED"), seen.append)
+
+    assert seen == results and len(seen) == 12
