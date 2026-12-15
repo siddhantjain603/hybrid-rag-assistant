@@ -76,6 +76,10 @@ class CachedGenerator:
                 if pause is None or type(error).__name__ != "RateLimitError":
                     raise
 
+                # A daily limit does not clear in a minute, so pausing only wastes time.
+                if "per day" in str(error).lower():
+                    raise
+
                 time.sleep(pause)
 
         call_ms = (perf_counter() - attempt) * 1000
