@@ -48,3 +48,21 @@ def test_progress_callback_gets_every_result():
     results = run_cases(build_cases(GOLD, REFERENCES), FakeGenerator("GROUNDED"), seen.append)
 
     assert seen == results and len(seen) == 12
+
+
+def test_unknown_verdicts_are_counted_but_not_scored():
+    results = [
+        {"kind": "clean", "verdict": "grounded"},
+        {"kind": "clean", "verdict": "partial"},
+        {"kind": "clean", "verdict": "unknown"},
+    ]
+    row = summarize(results)[0]
+
+    assert (row["cases"], row["checked"], row["unknown"]) == (3, 2, 1)
+    assert row["flagged"] == 0.5
+
+
+def test_a_kind_with_no_checked_case_has_no_rate():
+    row = summarize([{"kind": "clean", "verdict": "unknown"}])[0]
+
+    assert row["flagged"] == "" and row["checked"] == 0

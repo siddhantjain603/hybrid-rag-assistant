@@ -48,6 +48,7 @@ DEFAULT_QUESTIONS = 30
 # A call uses about 2,500 tokens including reasoning and the free limit is 8,000 per
 # minute, so about 20 s between calls. At 8 s a first run hit the limit on 21 of 60 calls.
 CALL_SPACING_SECONDS = 20.0
+MAX_CONSECUTIVE_UNKNOWN = 4
 
 
 def passages(evidence: list[dict]) -> list[ContextPassage]:
@@ -110,15 +111,17 @@ def summarize(results: list[dict]) -> list[dict]:
         if not verdicts:
             continue
 
-        flagged = [float(v in ("partial", "unsupported")) for v in verdicts]
-        low, high = bootstrap_ci(flagged)
+        # A check that did not run says nothing, so it is counted but not scored.
+        flagged = [float(v in ("partial", "unsupported")) for v in verdicts if v != "unknown"]
         counts = Counter(verdicts)
-        row = {
-            "kind": kind,
-            "cases": len(verdicts),
-            "flagged": round(sum(flagged) / len(flagged), 4),
-        }
-        row |= {"flagged_low": round(low, 4), "flagged_high": round(high, 4)}
+        row = {"kind": kind, "cases": len(verdicts), "checked": len(flagged)}
+        row |= {"flagged": "", "flagged_low": "", "flagged_high": ""}
+
+        if flagged:
+            low, high = bootstrap_ci(flagged)
+            row["flagged"] = round(sum(flagged) / len(flagged), 4)
+            row |= {"flagged_low": round(low, 4), "flagged_high": round(high, 4)}
+
         rows.append(
             row | {v: counts.get(v, 0) for v in ("grounded", "partial", "unsupported", "unknown")}
         )
@@ -153,15 +156,23 @@ def main() -> None:
         GroqGenerator(), ROOT_DIR / ".cache" / "selfcheck.json", spacing=CALL_SPACING_SECONDS
     )
     stem = "selfcheck_stress" + ("" if args.limit == DEFAULT_QUESTIONS else "_partial")
-    done = 0
+    done = failing = 0
 
     with (results_dir / f"{stem}.jsonl").open("w", encoding="utf-8") as handle:
 
         def record(result: dict) -> None:
-            nonlocal done
+            nonlocal done, failing
             done += 1
+            failing = failing + 1 if result["verdict"] == "unknown" else 0
             handle.write(json.dumps(result) + "\n")
             handle.flush()
+
+            if failing >= MAX_CONSECUTIVE_UNKNOWN:
+                raise SystemExit(
+                    f"{failing} checks in a row did not run (probably the Groq daily limit). "
+                    "Stopped. Rerun later: finished verdicts are cached."
+                )
+
             print(
                 f"[{done}/{len(cases)}] {result['id']} {result['kind']}: {result['verdict']}",
                 flush=True,
