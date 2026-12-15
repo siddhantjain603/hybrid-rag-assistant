@@ -129,6 +129,7 @@ comparable.
     per stage. Each session is limited to 20 questions to protect the free quota.
     The **Grounding check** toggle is off by default and adds one LLM call.
 -   **Retrieval Lab:** compare the ranking and latency of two variants side by side.
+-   **Results:** the evaluation tables and charts, read from `results/`.
     Retrieval quality metrics are in this README, not in the app.
 
 -   **API:** the same code behind HTTP, see below.
@@ -257,7 +258,7 @@ backend/app/
   services/     retrieval pipeline and answer generation
   evaluation/   metrics, datasets, runner, judge
 backend/tests/  tests with fake models
-frontend/       Streamlit app and Retrieval Lab
+frontend/       Streamlit app, Retrieval Lab and Results
 scripts/        evaluation and smoke scripts
 data/           documents, gold questions and reference answers
 results/        evaluation reports
@@ -275,7 +276,7 @@ docs/           design notes (architecture.md describes the current design)
 | M3 Hybrid, reranking, HyDE, parent-child | Done |
 | M4 Evaluation and ablation | Done |
 | M5 Generation and judging | **In progress.** Self-check, judge and evaluation script are written. Reference answers need review, and the evaluation has not been run |
-| M6 Streamlit app and cache | Done, apart from showing quality metrics in the app |
+| M6 Streamlit app and cache | Done. A Results page shows the evaluation tables |
 | M7 FastAPI, Docker, release `v1.0.0` | **In progress.** FastAPI is written and tested. The Dockerfile is written but not yet built. Docs and the release tag remain |
 
 **Out of scope for this project:** guardrails and PII protection (P3), tool use and
