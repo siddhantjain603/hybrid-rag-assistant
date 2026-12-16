@@ -159,6 +159,13 @@ docker run -p 8000:8000 --env-file .env hybrid-rag-api
 Keys are passed at run time and never copied into the image. Models download on the first
 request, so the first answer is slow.
 
+Image size: the locked `torch` is the CUDA build, which brings several GB of `nvidia-*`
+packages that a CPU-only API never uses. The Dockerfile swaps in the CPU wheel and removes
+those packages in the same build step, so they never enter an image layer. It also avoids a
+recursive `chown`, which would have copied the whole virtual environment a second time. A
+first build on a laptop with a small disk failed while unpacking, which is what led to this.
+**This version of the Dockerfile has not been built yet.**
+
 ------------------------------------------------------------------------
 
 ## Run it locally
