@@ -1,0 +1,4 @@
+clean: flagged=0.1 (0.0-0.2333) grounded=27 partial=2 unsupported=1 unknown=0
+fabricated: flagged=1.0 (1.0-1.0) grounded=0 partial=26 unsupported=4 unknown=0
+wrong-source: flagged=0.8333 (0.7-0.9667) grounded=5 partial=0 unsupported=25 unknown=0
+Wrote results/selfcheck_stress.csv and results/selfcheck_stress.jsonl
