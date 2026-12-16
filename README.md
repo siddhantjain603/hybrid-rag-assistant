@@ -246,6 +246,38 @@ It needs `GROQ_API_KEY` and `GEMINI_API_KEY`. One split uses a large part of Gro
 free token limit, so run dev and test on different days. The **Evaluate generation**
 workflow runs it on push of `.github/eval-gen-args` on the `m5-selfcheck` branch.
 
+#### Results
+
+**Dev split, 34 questions** (not final; the test split has not been run). With and without the
+grounding check: correct 0.97 in both, faithful 1.0, false abstention 0.03 (one question, a
+retrieval miss), all 4 unanswerable questions abstained. The check costs about 415 ms at the
+median and 718 ms at p95. It flagged nothing, because the answers were already good. So dev
+cannot show what the check is worth, and I built a stress test.
+
+**Stress test.** 30 questions, three kinds of case, each with a label known by construction
+(the 30 are from the answerable set, so the numbers are on a small sample):
+
+| Case | What it is | Flagged (95% interval) | Grounded | Partial | Unsupported |
+|---|---|---|---|---|---|
+| clean | reference answer, its own evidence | 10% [0, 23] (**false alarms**) | 27 | 2 | 1 |
+| fabricated | same answer plus an invented claim | 100% [100, 100] | 0 | 26 | 4 |
+| wrong-source | reference answer, sources of an unrelated question | 83% [70, 97] | 5 | 0 | 25 |
+
+All 90 checks ran, none ended as `unknown`. "Flagged" means partial or unsupported. Read it
+carefully:
+
+- The check **notices** every invented claim, but it mostly says *partial*, not *unsupported*.
+  Only *unsupported* withholds an answer, so only 4 of the 30 fabricated answers would have been
+  withheld. The rest are shown with a "partly supported" marker.
+- It is strong when the sources are about something else (25 of 30 withheld).
+- It raised 3 false alarms on 30 good answers, and 1 of them would have withheld a correct answer.
+- The invented claims are of one simple kind ("introduced in 2015, required by ISO 27001"). A
+  subtler fabrication may be caught less often. The same model family generates and checks, so
+  this is a favourable test.
+
+The first stress runs were cut short by Groq's daily token limit (many cases ended `unknown`).
+This run used cached verdicts plus fresh quota, and is the one reported.
+
 ------------------------------------------------------------------------
 
 ## Project structure
@@ -275,7 +307,7 @@ docs/           design notes (architecture.md describes the current design)
 | M2 Retrievers and shared interface | Done |
 | M3 Hybrid, reranking, HyDE, parent-child | Done |
 | M4 Evaluation and ablation | Done |
-| M5 Generation and judging | **In progress.** Self-check, judge and evaluation script are written. Reference answers need review, and the evaluation has not been run |
+| M5 Generation and judging | Done except the final test-split run. Self-check, judge, reference answers (reviewed), dev run and stress test are done. The test split is run once, on its own day |
 | M6 Streamlit app and cache | Done. A Results page shows the evaluation tables |
 | M7 FastAPI, Docker, release `v1.0.0` | **In progress.** FastAPI is written and tested. The Dockerfile is written but not yet built. Docs and the release tag remain |
 
