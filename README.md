@@ -263,7 +263,7 @@ cannot show what the check is worth, and I built a stress test.
 | fabricated | same answer plus an invented claim | 100% [100, 100] | 0 | 26 | 4 |
 | wrong-source | reference answer, sources of an unrelated question | 83% [70, 97] | 5 | 0 | 25 |
 
-All 90 checks ran, none ended as `unknown`. "Flagged" means partial or unsupported. Read it
+All 90 checks ran, none ended as `unknown`. (An interval of [100, 100] only means no resample had a miss. With 30 cases, 30 of 30 is still compatible with a true rate of about 90%.) "Flagged" means partial or unsupported. Read it
 carefully:
 
 - The check **notices** every invented claim, but it mostly says *partial*, not *unsupported*.
