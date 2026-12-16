@@ -89,17 +89,6 @@ The project supports two chunking strategies.
 - Streamlit provides the Ask page, with a per-session limit of 20 questions to protect the free quota.
 - A Retrieval Lab page compares two variants side by side.
 
-### 3.6 API and User Interface
-
-**Backend**
-- FastAPI exposes application endpoints.
-- Core retrieval and generation logic remains separate from API routes.
-- Schemas validate request and response structures.
-
-**Frontend**
-- Streamlit provides the user-facing interface.
-- A Retrieval Lab page supports inspection and experimentation with retrieval behavior.
-
 ## 4. Repository Responsibilities
 
 | Directory | Responsibility |
