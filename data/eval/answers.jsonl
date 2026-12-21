@@ -1,0 +1,60 @@
+{"id": "q01", "answer": "Indexing (load, clean, chunk, embed and store the documents), retrieval of relevant chunks for the question, and generation of an answer from that retrieved context."}
+{"id": "q02", "answer": "When the model needs external facts, documents or information that changes frequently."}
+{"id": "q03", "answer": "A scanned PDF holds page images, so it needs OCR before its text can be indexed."}
+{"id": "q04", "answer": "Hash the normalized relative file path, which gives a deterministic identifier. A content hash is for detecting changes, not for identity."}
+{"id": "q05", "answer": "Use incremental ingestion: compare content hashes and process only new or modified documents, and also detect removed ones."}
+{"id": "q06", "answer": "Overlap reduces the chance that information near a chunk boundary is not available as a complete passage."}
+{"id": "q07", "answer": "Parents of 600 tokens and children of 200 tokens, with a child overlap of 40 tokens."}
+{"id": "q08", "answer": "Tokenizers split text into subword pieces: a short technical term may take several tokens while a common word may be a single token."}
+{"id": "q09", "answer": "Available input tokens = context window minus the tokens reserved for output."}
+{"id": "q10", "answer": "Use the character offsets from the tokenizer output to slice the text from the original document, instead of decoding token IDs."}
+{"id": "q11", "answer": "The cosine of the angle between two vectors."}
+{"id": "q12", "answer": "They generally have to be replaced: changing the embedding model requires re-embedding the corpus."}
+{"id": "q13", "answer": "Some search accuracy, in exchange for lower latency and resource use."}
+{"id": "q14", "answer": "It controls document-length normalization."}
+{"id": "q15", "answer": "It controls term-frequency saturation."}
+{"id": "q16", "answer": "With an inverted index, which maps each term to the documents or passages that contain it."}
+{"id": "q17", "answer": "Yes. Some embedding models use separate encoding instructions for queries and documents."}
+{"id": "q18", "answer": "No. A similarity score should not automatically be read as a probability of relevance."}
+{"id": "q19", "answer": "The raw scores are on different scales, so one retriever can dominate just because its numbers are larger."}
+{"id": "q20", "answer": "It sets the relative influence of each retriever: combined = alpha x lexical score + (1 - alpha) x dense score."}
+{"id": "q21", "answer": "RRF_score(d) = sum over the result lists of 1 / (k + rank(d))."}
+{"id": "q22", "answer": "k = 60 is common, although it is configurable."}
+{"id": "q23", "answer": "The size of the score differences inside each retriever, because it uses only ranks."}
+{"id": "q24", "answer": "A cross-encoder reads the query and the passage together, while a bi-encoder encodes them separately."}
+{"id": "q25", "answer": "No. Reranking cannot recover relevant documents that the initial retrieval did not retrieve."}
+{"id": "q26", "answer": "The rewrite may change the user's intent."}
+{"id": "q27", "answer": "Decompose it into smaller subquestions and retrieve for them."}
+{"id": "q28", "answer": "No. The hypothetical passage is not a source document; the final answer must rely on retrieved corpus evidence."}
+{"id": "q29", "answer": "The short question and the detailed document may use very different language."}
+{"id": "q30", "answer": "It can leave fewer usable candidates than were requested."}
+{"id": "q31", "answer": "No. A prompt is not an access-control mechanism, and the LLM must not decide who is authorized; access has to be enforced outside the model."}
+{"id": "q32", "answer": "The identical parent text should be added to the prompt only once, not repeatedly."}
+{"id": "q33", "answer": "For each query take 1 divided by the rank of the first relevant result, then average this over all queries."}
+{"id": "q34", "answer": "The proportion of queries that have at least one relevant result in the top K."}
+{"id": "q35", "answer": "Say that the evidence does not answer the question instead of inventing an answer."}
+{"id": "q36", "answer": "No. It checks structure, not factual correctness."}
+{"id": "q37", "answer": "Prompt injection hidden in external content that the application retrieves or processes."}
+{"id": "q38", "answer": "It keeps only the most recent conversation turns."}
+{"id": "q39", "answer": "Use the conversation history to rewrite the follow-up into a standalone query."}
+{"id": "q40", "answer": "Whether the claims in the answer are supported by the retrieved context."}
+{"id": "q41", "answer": "They can be inconsistent, or biased by answer length, wording or model preferences."}
+{"id": "q42", "answer": "The normalized text, the embedding model identifier, the model version and the relevant encoding configuration."}
+{"id": "q43", "answer": "Two users may have different permissions or conversation contexts, so one user's cached answer may be wrong or forbidden for another."}
+{"id": "q44", "answer": "Percentiles such as p50, p95 and p99 show the latency distribution, including slow requests, better than an average alone."}
+{"id": "q45", "answer": "BM25 search and dense retrieval can run concurrently before their results are fused."}
+{"id": "q46", "answer": "Not necessarily. Tokens reach the user sooner, but total generation time is not necessarily shorter."}
+{"id": "q47", "answer": "GET /health."}
+{"id": "q48", "answer": "They should not be committed to source control."}
+{"id": "h01", "answer": "Detect changed and removed documents during incremental ingestion so stale vectors do not stay searchable, and invalidate cached data when documents change."}
+{"id": "h02", "answer": "A similarity score is not automatically a probability of relevance, so 0.9 does not mean 90% sure."}
+{"id": "h03", "answer": "The first retrieval stage did not return that page, and a reranker can only reorder what it was given."}
+{"id": "h04", "answer": "Indirect prompt injection."}
+{"id": "h05", "answer": "In the retrieval filters using tenant identifiers, validated on the server side, not by the LLM."}
+{"id": "h06", "answer": "No. Fluency alone is not a measure of correctness."}
+{"id": "h07", "answer": "Parent-child retrieval: search the small child chunks but give the model the larger parent passage."}
+{"id": "h08", "answer": "Latency percentiles such as p50, p95 and p99."}
+{"id": "h09", "answer": "Keep a fixed evaluation dataset and rerun it after the change, comparing with the earlier results."}
+{"id": "h10", "answer": "BM25 is better at exact terms and identifiers. Combine it with dense retrieval, which matches meaning, so each covers what the other misses."}
+{"id": "h11", "answer": "Set explicit timeouts, limit the number of retries and back off between them."}
+{"id": "h12", "answer": "No. The hypothetical passage is not evidence; the final answer must rely only on retrieved corpus documents."}

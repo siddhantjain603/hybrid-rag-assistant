@@ -246,6 +246,7 @@ def sidebar_brand_and_nav(active: str) -> None:
         for key, page, label, icon in (
             ("ask", "app.py", "Ask", ":material/forum:"),
             ("lab", "pages/1_Retrieval_Lab.py", "Retrieval Lab", ":material/science:"),
+            ("results", "pages/2_Results.py", "Results", ":material/bar_chart:"),
         ):
             with st.container(key=f"nav-{key}" + ("-active" if active == key else "")):
                 st.page_link(page, label=label, icon=icon)

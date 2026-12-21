@@ -93,7 +93,8 @@ flowchart TD
     F --> R[Cross-encoder rerank, optional]
     R --> X[Top 5, child or parent passages]
     X --> L[LLM with fallback]
-    L --> O[Cited answer or abstention]
+    L --> V[Grounding check, optional]
+    V --> O[Cited answer or abstention]
 ```
 
 `bm25` and `dense-*` variants use one retriever and skip fusion.
@@ -109,6 +110,7 @@ flowchart TD
 | Context | Parent passages are deduplicated and limited to 2000 tokens |
 | Semantic cache | Reused from [P1](https://github.com/siddhantjain603/semantic-cache-assistant), cosine distance threshold 0.25, one per variant and session |
 | Answer | Cites `[Source n]`, or replies "I could not find this in the documents." |
+| Grounding check | A second LLM call returns grounded, partial or unsupported. Unsupported answers are withheld. If the check fails, the answer is shown as unchecked |
 
 ### Model fallback
 
@@ -125,8 +127,45 @@ comparable.
 
 -   **Ask:** choose a variant, ask a question, see the cited answer, sources and time
     per stage. Each session is limited to 20 questions to protect the free quota.
+    The **Grounding check** toggle is off by default and adds one LLM call.
 -   **Retrieval Lab:** compare the ranking and latency of two variants side by side.
+-   **Results:** the evaluation tables and charts, read from `results/`.
     Retrieval quality metrics are in this README, not in the app.
+
+-   **API:** the same code behind HTTP, see below.
+
+### API
+
+``` powershell
+uv run uvicorn backend.app.api.main:app
+```
+
+| Endpoint | Purpose |
+|---|---|
+| `GET /health` | The process is alive. Loads no models and calls no LLM |
+| `GET /variants` | The eight variant names and the default |
+| `POST /ask` | `{"question": "...", "variant": "hybrid-tinybert", "grounding_check": false}` returns the answer, citations, grounding verdict, model and per-stage trace |
+
+Invalid input gives 422, a missing API key 503 and a failed LLM call 502. There is no
+rate limit or authentication yet, so do not expose it publicly as it is. Interactive docs
+are at `/docs`.
+
+### Docker
+
+``` powershell
+docker build -t hybrid-rag-api .
+docker run -p 8000:8000 --env-file .env hybrid-rag-api
+```
+
+Keys are passed at run time and never copied into the image. Models download on the first
+request, so the first answer is slow.
+
+Image size: the locked `torch` is the CUDA build, which brings several GB of `nvidia-*`
+packages that a CPU-only API never uses. The Dockerfile swaps in the CPU wheel and removes
+those packages in the same build step, so they never enter an image layer. It also avoids a
+recursive `chown`, which would have copied the whole virtual environment a second time. A
+first build on a laptop with a small disk failed while unpacking, which is what led to this.
+This version was built and run locally, and `/health` and `/ask` both answered.
 
 ------------------------------------------------------------------------
 
@@ -145,8 +184,8 @@ uv run streamlit run frontend/app.py
 | Variable | Needed for |
 |---|---|
 | `GROQ_API_KEY` | Answers and HyDE |
-| `GEMINI_API_KEY` | Optional last fallback |
-| `GROQ_MODEL`, `GROQ_FALLBACK_MODEL`, `GEMINI_MODEL` | Optional model overrides |
+| `GEMINI_API_KEY` | Optional last fallback, and the evaluation judge |
+| `GROQ_MODEL`, `GROQ_FALLBACK_MODEL`, `GEMINI_MODEL`, `GEMINI_JUDGE_MODEL` | Optional model overrides |
 
 Never commit `.env`. On Streamlit Community Cloud, put the same names in **Secrets**.
 The first load downloads and warms the models, so it is slow.
@@ -195,22 +234,81 @@ workflow runs the same command: add `GROQ_API_KEY` as a repository secret and pu
 change to `.github/eval-args` on the `m4-evaluation` branch. Results are committed to
 the `eval-results` branch.
 
+### Generation quality
+
+``` powershell
+uv run python -m scripts.evaluate_generation                # dev split
+uv run python -m scripts.evaluate_generation --split test   # final run only
+```
+
+Each question is answered once by `gpt-oss-120b`, then scored with and without the
+grounding check, so the check is the only difference between the two. Gemini judges
+**faithfulness** (claims supported by the retrieved sources) and **correctness** (matches
+the [reference answer](docs/answers_review.md)). Abstentions are scored without a judge:
+on an answerable question they count as a false abstention, on an unanswerable one as
+correct behaviour. The script also reports the extra latency of the check, and how often
+the check flagged answers that the judge called unfaithful.
+
+It needs `GROQ_API_KEY` and `GEMINI_API_KEY`. One split uses a large part of Groq's daily
+free token limit, so run dev and test on different days. The **Evaluate generation**
+workflow runs it on push of `.github/eval-gen-args` on the `m5-selfcheck` branch.
+
+#### Results
+
+**Dev split, 34 questions.** With and without the
+grounding check: correct 0.97 in both, faithful 1.0, false abstention 0.03 (one question, a
+retrieval miss), all 4 unanswerable questions abstained. The check costs about 415 ms at the
+median and 718 ms at p95. It flagged nothing, because the answers were already good. So dev
+cannot show what the check is worth, and I built a stress test.
+
+**Test split, run once** (after the dev run and the stress test; the test split was not used for
+any tuning). Without and with the check: correct 0.966 (28 of 29 judged), faithful 1.0, false
+abstention 0.033, all unanswerable questions abstained. One answer could not be judged because
+the judge model returned a 503, so 29 of 30 were scored. The check flagged 0 of 28 faithful
+answers, at a median cost of 335 ms (p95 432 ms). No answer was unfaithful, so the test split
+cannot measure how many bad answers the check catches; the stress test does that.
+
+**Stress test.** 30 questions, three kinds of case, each with a label known by construction
+(the 30 are from the answerable set, so the numbers are on a small sample):
+
+| Case | What it is | Flagged (95% interval) | Grounded | Partial | Unsupported |
+|---|---|---|---|---|---|
+| clean | reference answer, its own evidence | 10% [0, 23] (**false alarms**) | 27 | 2 | 1 |
+| fabricated | same answer plus an invented claim | 100% [100, 100] | 0 | 26 | 4 |
+| wrong-source | reference answer, sources of an unrelated question | 83% [70, 97] | 5 | 0 | 25 |
+
+All 90 checks ran, none ended as `unknown`. (An interval of [100, 100] only means no resample had a miss. With 30 cases, 30 of 30 is still compatible with a true rate of about 90%.) "Flagged" means partial or unsupported. Read it
+carefully:
+
+- The check **notices** every invented claim, but it mostly says *partial*, not *unsupported*.
+  Only *unsupported* withholds an answer, so only 4 of the 30 fabricated answers would have been
+  withheld. The rest are shown with a "partly supported" marker.
+- It is strong when the sources are about something else (25 of 30 withheld).
+- It raised 3 false alarms on 30 good answers, and 1 of them would have withheld a correct answer.
+- The invented claims are of one simple kind ("introduced in 2015, required by ISO 27001"). A
+  subtler fabrication may be caught less often. The same model family generates and checks, so
+  this is a favourable test.
+
+The first stress runs were cut short by Groq's daily token limit (many cases ended `unknown`).
+This run used cached verdicts plus fresh quota, and is the one reported.
+
 ------------------------------------------------------------------------
 
 ## Project structure
 
 ``` text
 backend/app/
+  api/          FastAPI routes
   core/         chunking, BM25, dense, fusion, rerank, HyDE, context, cache, LLM
   schemas/      the eight variant configurations
   services/     retrieval pipeline and answer generation
-  evaluation/   metrics, datasets, runner
+  evaluation/   metrics, datasets, runner, judge
 backend/tests/  tests with fake models
-frontend/       Streamlit app and Retrieval Lab
+frontend/       Streamlit app, Retrieval Lab and Results
 scripts/        evaluation and smoke scripts
-data/           documents and gold questions
+data/           documents, gold questions and reference answers
 results/        evaluation reports
-docs/           design notes (architecture.md describes the original plan)
+docs/           design notes (architecture.md describes the current design)
 ```
 
 ------------------------------------------------------------------------
@@ -223,9 +321,9 @@ docs/           design notes (architecture.md describes the original plan)
 | M2 Retrievers and shared interface | Done |
 | M3 Hybrid, reranking, HyDE, parent-child | Done |
 | M4 Evaluation and ablation | Done |
-| M5 Generation and judging | **In progress.** Answers, citations and abstention are done. Grounding self-check, reference answers, Gemini judge and abstention evaluation are not |
-| M6 Streamlit app and cache | Done, apart from showing quality metrics in the app |
-| M7 FastAPI, Docker, release `v1.0.0` | Not started |
+| M5 Generation and judging | Done. Self-check, judge, reference answers (reviewed), dev run, stress test and the one test-split run are done |
+| M6 Streamlit app and cache | Done. A Results page shows the evaluation tables |
+| M7 FastAPI, Docker, release `v1.0.0` | **In progress.** FastAPI is written and tested. The Dockerfile is written but not yet built. Docs and the release tag remain |
 
 **Out of scope for this project:** guardrails and PII protection (P3), tool use and
 agents (P4).

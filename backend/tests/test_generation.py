@@ -62,3 +62,62 @@ def test_unrelated_question_misses_the_cache():
 
     assert value is None
     assert distance > cache.threshold
+
+
+def ask(verdict, cache=None, verifier=None):
+    verifier = verifier or FakeGenerator(verdict)
+    llm = FakeGenerator("Answer [Source 1].")
+    return answer_question("q", make_pipeline("bm25"), llm, cache, verifier)
+
+
+def test_grounded_answer_is_kept_and_cached():
+    cache = SemanticCache(FakeEncoder())
+    answer = ask("GROUNDED", cache)
+
+    assert answer.grounding == "grounded"
+    assert answer.citations
+    assert answer.trace[-1].stage == "verify"
+    assert len(cache) == 1
+
+
+def test_partial_answer_is_kept_with_its_verdict():
+    answer = ask("Partial.")
+
+    assert answer.grounding == "partial"
+    assert not answer.abstained
+
+
+def test_unsupported_answer_is_withheld():
+    cache = SemanticCache(FakeEncoder())
+    answer = ask("UNSUPPORTED", cache)
+
+    assert answer.abstained
+    assert answer.text == ABSTAIN_ANSWER
+    assert not answer.citations
+    assert len(cache) == 0
+
+
+def test_unclear_or_failed_check_keeps_the_answer_but_does_not_cache_it():
+    cache = SemanticCache(FakeEncoder())
+    verifiers = [
+        FakeGenerator("UNGROUNDED"),
+        FakeGenerator("GROUNDED or PARTIAL"),
+        FakeGenerator(error=TimeoutError()),
+    ]
+
+    for verifier in verifiers:
+        answer = ask("", cache, verifier)
+
+        assert answer.grounding == "unknown"
+        assert answer.text == "Answer [Source 1]."
+
+    assert len(cache) == 0
+
+
+def test_abstention_is_not_checked():
+    verifier = FakeGenerator("GROUNDED")
+    llm = FakeGenerator(ABSTAIN_ANSWER)
+    answer = answer_question("q", make_pipeline("bm25"), llm, verifier=verifier)
+
+    assert verifier.calls == 0
+    assert answer.grounding == ""

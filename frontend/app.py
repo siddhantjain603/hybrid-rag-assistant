@@ -41,6 +41,11 @@ theme.sidebar_section("Controls")
 with st.sidebar:
     variant = st.selectbox("Retrieval strategy", names, index=names.index("hybrid-tinybert"))
     use_cache = st.toggle("Semantic cache", value=True)
+    self_check = st.toggle(
+        "Grounding check",
+        value=False,
+        help="A second LLM call checks that the sources support the answer. Slower.",
+    )
 
 theme.sidebar_status(len(store.chunks))
 theme.topbar(f"strategy: {variant}")
@@ -86,12 +91,14 @@ if submitted and question.strip():
     cache = None
 
     if use_cache:
-        cache = caches.setdefault(variant, SemanticCache(get_encoder()))
+        key = (variant, self_check)
+        cache = caches.setdefault(key, SemanticCache(get_encoder()))
 
     pipeline = get_pipeline(variant)
 
     with st.spinner("Searching and writing the answer..."):
-        answer = answer_question(question, pipeline, FallbackGenerator(), cache)
+        verifier = FallbackGenerator() if self_check else None
+        answer = answer_question(question, pipeline, FallbackGenerator(), cache, verifier)
 
     if not answer.cached:
         st.session_state.questions_asked += 1
@@ -109,6 +116,15 @@ if submitted and question.strip():
                 st.caption("Served from the semantic cache, no LLM call.")
 
             st.markdown(answer.text)
+
+    if answer.grounding == "grounded":
+        st.success("Grounding check: the sources support this answer.")
+    elif answer.grounding == "partial":
+        st.warning("Grounding check: some claims are not supported. Read the sources.")
+    elif answer.grounding == "unsupported":
+        st.info("Grounding check: the draft was not supported by the sources, so it was withheld.")
+    elif answer.grounding == "unknown":
+        st.warning("Grounding check could not run, so this answer is unchecked.")
 
     if answer.citations:
         theme.section("03", "Sources", f"{len(answer.citations)} cited")

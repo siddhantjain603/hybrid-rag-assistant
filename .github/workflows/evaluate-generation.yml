@@ -1,0 +1,96 @@
+name: Evaluate generation
+
+# Runs when .github/eval-gen-args is pushed. That file holds the extra arguments for
+# scripts.evaluate_generation, for example "--split dev", or "selfcheck" for the stress test. Results go to eval-results.
+on:
+  push:
+    branches: [m5-selfcheck]
+    paths: [.github/eval-gen-args]
+  workflow_dispatch:
+
+permissions:
+  contents: write
+
+# Shared with the retrieval evaluation: one job at a time uses the Groq quota.
+concurrency:
+  group: evaluate
+
+jobs:
+  evaluate:
+    runs-on: ubuntu-latest
+    timeout-minutes: 90
+    env:
+      GROQ_API_KEY: ${{ secrets.GROQ_API_KEY }}
+      GEMINI_API_KEY: ${{ secrets.GEMINI_API_KEY }}
+      HF_HUB_DISABLE_PROGRESS_BARS: "1"
+
+    steps:
+      - name: Check out the code
+        uses: actions/checkout@v4
+
+      - name: Require both keys
+        run: |
+          for name in GROQ_API_KEY GEMINI_API_KEY; do
+            if [ -z "${!name}" ]; then
+              echo "::error::Add $name under Settings > Secrets and variables > Actions"
+              exit 1
+            fi
+          done
+
+      - name: Set up Python
+        uses: actions/setup-python@v5
+        with:
+          python-version: "3.13"
+
+      - name: Install uv
+        uses: astral-sh/setup-uv@v6
+        with:
+          enable-cache: true
+
+      - name: Install dependencies
+        run: uv sync --locked
+
+      - name: Restore models and cached replies
+        uses: actions/cache/restore@v4
+        with:
+          path: |
+            .cache
+            ~/.cache/huggingface
+          key: eval-${{ github.run_id }}-${{ github.run_attempt }}
+          restore-keys: eval-
+
+      - name: Evaluate
+        run: |
+          set -o pipefail
+          args="$(cat .github/eval-gen-args)"
+          module=scripts.evaluate_generation
+          # "selfcheck" as the first word runs the stress test of the grounding check.
+          case "$args" in selfcheck*) module=scripts.evaluate_selfcheck; args="${args#selfcheck}";; esac
+          uv run python -u -m $module $args 2>&1 | tee eval-output.txt
+
+      - name: Save the cache
+        if: always()
+        uses: actions/cache/save@v4
+        with:
+          path: |
+            .cache
+            ~/.cache/huggingface
+          key: eval-${{ github.run_id }}-${{ github.run_attempt }}
+
+      - name: Publish results to the eval-results branch
+        if: always()
+        run: |
+          mkdir -p /tmp/out
+          cp results/generation_* results/selfcheck_* /tmp/out/ 2>/dev/null || true
+          grep -E "failed|correct=|flagged=|self-check:|Error|^Wrote" eval-output.txt > /tmp/out/run_summary_last.txt || true
+          git config user.name "github-actions[bot]"
+          git config user.email "41898282+github-actions[bot]@users.noreply.github.com"
+          if git fetch origin eval-results; then
+            git checkout -f -B eval-results FETCH_HEAD
+          else
+            git checkout -f -B eval-results
+          fi
+          mkdir -p results && cp /tmp/out/* results/
+          git add -f results
+          git commit -m "Generation evaluation from run ${{ github.run_id }}" || exit 0
+          git push origin eval-results
