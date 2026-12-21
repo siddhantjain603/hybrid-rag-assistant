@@ -164,7 +164,7 @@ packages that a CPU-only API never uses. The Dockerfile swaps in the CPU wheel a
 those packages in the same build step, so they never enter an image layer. It also avoids a
 recursive `chown`, which would have copied the whole virtual environment a second time. A
 first build on a laptop with a small disk failed while unpacking, which is what led to this.
-**This version of the Dockerfile has not been built yet.**
+This version was built and run locally, and `/health` and `/ask` both answered.
 
 ------------------------------------------------------------------------
 
