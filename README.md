@@ -248,11 +248,18 @@ workflow runs it on push of `.github/eval-gen-args` on the `m5-selfcheck` branch
 
 #### Results
 
-**Dev split, 34 questions** (not final; the test split has not been run). With and without the
+**Dev split, 34 questions.** With and without the
 grounding check: correct 0.97 in both, faithful 1.0, false abstention 0.03 (one question, a
 retrieval miss), all 4 unanswerable questions abstained. The check costs about 415 ms at the
 median and 718 ms at p95. It flagged nothing, because the answers were already good. So dev
 cannot show what the check is worth, and I built a stress test.
+
+**Test split, run once** (after the dev run and the stress test; the test split was not used for
+any tuning). Without and with the check: correct 0.966 (28 of 29 judged), faithful 1.0, false
+abstention 0.033, all unanswerable questions abstained. One answer could not be judged because
+the judge model returned a 503, so 29 of 30 were scored. The check flagged 0 of 28 faithful
+answers, at a median cost of 335 ms (p95 432 ms). No answer was unfaithful, so the test split
+cannot measure how many bad answers the check catches; the stress test does that.
 
 **Stress test.** 30 questions, three kinds of case, each with a label known by construction
 (the 30 are from the answerable set, so the numbers are on a small sample):
@@ -307,7 +314,7 @@ docs/           design notes (architecture.md describes the current design)
 | M2 Retrievers and shared interface | Done |
 | M3 Hybrid, reranking, HyDE, parent-child | Done |
 | M4 Evaluation and ablation | Done |
-| M5 Generation and judging | Done except the final test-split run. Self-check, judge, reference answers (reviewed), dev run and stress test are done. The test split is run once, on its own day |
+| M5 Generation and judging | Done. Self-check, judge, reference answers (reviewed), dev run, stress test and the one test-split run are done |
 | M6 Streamlit app and cache | Done. A Results page shows the evaluation tables |
 | M7 FastAPI, Docker, release `v1.0.0` | **In progress.** FastAPI is written and tested. The Dockerfile is written but not yet built. Docs and the release tag remain |
 
