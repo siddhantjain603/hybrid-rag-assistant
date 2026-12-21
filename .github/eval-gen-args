@@ -1,1 +1,1 @@
-selfcheck --limit 30
+--split test
