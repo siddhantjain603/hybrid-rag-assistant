@@ -1,6 +1,6 @@
 # P2: Hybrid RAG Assistant. Interview notes
 
-Repo: github.com/siddhantjain603/hybrid-rag-assistant. Live on Streamlit (main). M5 to M7 are on branches until merged.
+Repo: github.com/siddhantjain603/hybrid-rag-assistant. Live on Streamlit (main). Release v1.0.0.
 
 ## 30-second pitch
 "A RAG system built as a lab: eight retrieval variants run through one pipeline, so I can compare BM25, dense, hybrid with rank fusion, rerankers, HyDE and parent-child on the same data with confidence intervals. On top is answer generation with citations, a grounding check that withholds unsupported answers, and a judge from a different provider. The main finding is that no strategy wins everywhere."
@@ -50,18 +50,42 @@ BEIR SciFact (300 queries): all variants fall between 0.72 and 0.79 Recall@5. `d
 - Generation: Gemini judges faithfulness (claims supported by sources) and correctness (against reference answers). **The judge is a different provider from the generator**, so the model does not grade its own work. Evaluation uses one fixed model with no fallback, so runs are comparable.
 - Long runs happen on GitHub Actions and publish to an `eval-results` branch.
 
-## Generation and grounding check (dev split, 34 questions)
-- Correct 0.97 with and without the check, faithful 1.0, false abstention 0.03 (one retrieval miss), unanswerable questions abstained 4 of 4.
-- The check adds about 415 ms (p50), 718 ms (p95).
-- The check flagged nothing on dev, because dev answers were already good. So dev cannot show its value. I built a **stress test**: answers wrong on purpose (fabricated, or taken from the wrong source) where the label is known by construction.
-- Stress test status: a first full run was cut short by the Groq daily token limit, so many cases did not run. Partial numbers (not final): fabricated 15 of 15 flagged, wrong-source 12 of 16 flagged, clean answers falsely flagged 2 of 16. Do not quote these as results. The final run and the test split are still pending.
+## Generation and grounding check
+**Dev split (34 questions) and test split (run once, 29 of 30 judged):**
+
+| | Dev | Test |
+|---|---|---|
+| Correct | 0.97 | 0.966 |
+| Faithful | 1.0 | 1.0 |
+| False abstention | 0.03 | 0.033 |
+| Unanswerable abstained | 4 of 4 | all |
+| Check cost p50 / p95 | 415 / 718 ms | 335 / 432 ms |
+| Faithful answers flagged | 0 | 0 of 28 |
+
+One test question was not judged because the Gemini judge returned a 503, so "correct" is 28 of 29.
+
+The check flagged nothing on dev or test, because the answers were already good, so those splits cannot show its value. I built a **stress test**: answers wrong on purpose where the label is known by construction (90 cases, 30 each, run completed with no unknowns):
+
+| Case | Flagged | Detail |
+|---|---|---|
+| clean (reference answer, own evidence) | 3 of 30 (false alarms, 10%) | 27 grounded, 2 partial, 1 unsupported |
+| fabricated | 30 of 30 | 26 partial, 4 unsupported |
+| wrong source | 25 of 30 unsupported | 5 grounded (missed) |
+
+- Only "unsupported" makes the system abstain. "Partial" is shown as a warning.
 - Design rule: if the check itself fails, keep the answer and mark it `unknown`. A failing checker must never hide an answer.
+- Limit: the 30 stress cases come from the answerable set, so the sample is small.
+
+## API and Docker
+FastAPI service (`/health`, `/ask`) and a Dockerfile. The locked `torch` is the CUDA build, which pulls several GB of `nvidia-*` packages, so the image swaps in the CPU wheel and removes them in the same build step. A first build on a small disk failed; the rewritten Dockerfile was built and run locally and both endpoints answered.
 
 ## Honest limits (say them first)
 - The custom set is small: intervals are wide (MRR for hybrid-rrf spans 0.51 to 0.80), so small gaps mean nothing.
 - Dev and test disagreed: TinyBERT helped little on dev and a lot on test.
 - Before the test run the HyDE prompt got domain context and an empty-passage bug was fixed using dev results. Stated in the README.
 - Groq free limits are per organisation, not per key, which limited how many runs fit in a day.
+- The check misses some wrong-source answers (5 of 30) and falsely flags about 10% of clean ones.
+- Judge agreement with a human is not measured.
 - No authentication or rate limit on the API yet.
 
 ## Likely questions
@@ -77,7 +101,7 @@ BEIR SciFact (300 queries): all variants fall between 0.72 and 0.79 Recall@5. `d
 
 **How do you know the judge is right?** Reference answers were reviewed by me, the judge is a different provider, abstentions are scored in code. Judge agreement with humans is not measured yet.
 
-**What would you do next?** More gold questions, measure judge agreement on a sample, run the stress test to completion, add auth and rate limits.
+**What would you do next?** More gold questions, measure judge agreement on a sample, a bigger stress set with answers that are wrong in subtler ways, add auth and rate limits.
 
 ## Terms
 BM25, dense retrieval, RRF, cross-encoder, HyDE, chunk overlap, Recall@k, MRR, nDCG, bootstrap interval, faithfulness, abstention, fallback chain.
