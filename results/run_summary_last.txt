@@ -1,4 +1,6 @@
-clean: flagged=0.1 (0.0-0.2333) grounded=27 partial=2 unsupported=1 unknown=0
-fabricated: flagged=1.0 (1.0-1.0) grounded=0 partial=26 unsupported=4 unknown=0
-wrong-source: flagged=0.8333 (0.7-0.9667) grounded=5 partial=0 unsupported=25 unknown=0
-Wrote results/selfcheck_stress.csv and results/selfcheck_stress.jsonl
+WARNING:backend.app.core.llm:gemini/gemini-3.5-flash-lite failed: ServiceUnavailableError
+  q36 judge failed: ServiceUnavailableError
+no-check: correct=0.9655 faithful=1.0 false_abstention=0.0333 unanswerable_abstention=1.0 failed=0 unjudged=1
+self-check: correct=0.9655 faithful=1.0 false_abstention=0.0333 unanswerable_abstention=1.0 failed=0 unjudged=1
+self-check: {'verdicts': {'grounded': 29}, 'unfaithful_flagged': '0/0', 'faithful_flagged': '0/28', 'extra_p50_ms': 334.8, 'extra_p95_ms': 431.8}
+Wrote results/generation_test.csv and results/generation_test.jsonl
