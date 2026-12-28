@@ -323,11 +323,11 @@ docs/           design notes (architecture.md describes the current design)
 | M4 Evaluation and ablation | Done |
 | M5 Generation and judging | Done. Self-check, judge, reference answers (reviewed), dev run, stress test and the one test-split run are done |
 | M6 Streamlit app and cache | Done. A Results page shows the evaluation tables |
-| M7 FastAPI, Docker, release `v1.0.0` | **In progress.** FastAPI is written and tested. The Dockerfile is written but not yet built. Docs and the release tag remain |
+| M7 FastAPI, Docker, release `v1.0.0` | Done. FastAPI is tested, the Docker image was built and run locally (`/health` and `/ask` answered), docs are written and `v1.0.0` is released |
 
 **Out of scope for this project:** guardrails and PII protection (P3), tool use and
 agents (P4).
 
 ## License
 
-To be finalized.
+MIT. See [LICENSE](LICENSE).
